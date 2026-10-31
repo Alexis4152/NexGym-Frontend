@@ -129,7 +129,7 @@ export default function Disciplinas() {
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-              <input
+              <input maxLength={100}
                 className="input"
                 value={form.nombre}
                 onChange={(e) => setForm({ ...form, nombre: e.target.value })}
@@ -138,7 +138,7 @@ export default function Disciplinas() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Descripcion</label>
-              <textarea
+              <textarea maxLength={500}
                 className="input"
                 rows={2}
                 value={form.descripcion}
@@ -148,7 +148,7 @@ export default function Disciplinas() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Icono (emoji)</label>
-                <input
+                <input maxLength={10}
                   className="input mb-2"
                   value={form.icono}
                   onChange={(e) => setForm({ ...form, icono: e.target.value })}
@@ -195,7 +195,7 @@ export default function Disciplinas() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Limite de alumnos</label>
-                <input
+                <input min="1" max="2147483647"
                   className="input"
                   type="number"
                   min="0"

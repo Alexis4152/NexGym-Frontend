@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import { generarQrDataUrl } from '../utils/qr.js';
 import { confirmarAccion } from '../utils/confirmaciones.js';
+import CampoDescuentoPlan, { errorDescuentoPlan } from '../components/CampoDescuentoPlan.jsx';
 
 const ESTADO_COLOR = {
   PENDIENTE: 'bg-amber-100 text-amber-700',
@@ -434,7 +435,7 @@ export default function AlumnoDetalle() {
             <p className="text-sm text-gray-600">Saldo pendiente: <strong>${Number(seleccionada.saldo).toFixed(2)}</strong></p>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Monto</label>
-              <input className="input" type="number" step="0.01" value={pagoForm.monto} onChange={(e) => setPagoForm({ ...pagoForm, monto: e.target.value })} />
+              <input min="0" max="99999999.99" className="input" type="number" step="0.01" value={pagoForm.monto} onChange={(e) => setPagoForm({ ...pagoForm, monto: e.target.value })} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Método de pago</label>
@@ -474,14 +475,12 @@ export default function AlumnoDetalle() {
                 </div>
               </div>
             )}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Descuento</label>
-              <input className="input" type="number" step="0.01" value={renovarForm.descuento} onChange={(e) => setRenovarForm({ ...renovarForm, descuento: e.target.value })} />
-            </div>
+            <CampoDescuentoPlan plan={planSeleccionadoRenovar} value={renovarForm.descuento}
+              onChange={(v) => setRenovarForm({ ...renovarForm, descuento: v })} />
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Pago inicial (opcional)</label>
-                <input className="input" type="number" step="0.01" value={renovarForm.montoPagoInicial} onChange={(e) => setRenovarForm({ ...renovarForm, montoPagoInicial: e.target.value })} />
+                <input min="0" max="99999999.99" className="input" type="number" step="0.01" value={renovarForm.montoPagoInicial} onChange={(e) => setRenovarForm({ ...renovarForm, montoPagoInicial: e.target.value })} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Método</label>
@@ -497,7 +496,7 @@ export default function AlumnoDetalle() {
               La fecha de inicio se calcula automáticamente: si esta membresía aún no vence, la nueva arranca al día
               siguiente de su vencimiento (no pierdes días); si ya venció, arranca hoy.
             </p>
-            <button className="btn-primary w-full mt-2">Renovar</button>
+            <button className="btn-primary w-full mt-2" disabled={!!errorDescuentoPlan(planSeleccionadoRenovar, renovarForm.descuento)}>Renovar</button>
           </form>
         </Modal>
       )}
@@ -507,7 +506,7 @@ export default function AlumnoDetalle() {
           <form onSubmit={handleMotivoSubmit} className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Motivo (obligatorio)</label>
-              <textarea className="input" rows={3} value={modalMotivo.motivo} onChange={(e) => setModalMotivo({ ...modalMotivo, motivo: e.target.value })} />
+              <textarea maxLength={300} className="input" rows={3} value={modalMotivo.motivo} onChange={(e) => setModalMotivo({ ...modalMotivo, motivo: e.target.value })} />
             </div>
             <button className={'w-full mt-2 ' + (modalMotivo.accion === 'cancelar' ? 'btn-danger' : 'btn-primary')}>
               {modalMotivo.accion === 'suspender' ? 'Suspender' : 'Cancelar membresía'}

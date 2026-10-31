@@ -456,7 +456,7 @@ export default function Apartados() {
           <form onSubmit={handleConfirmar} className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Horas para recoger</label>
-              <input type="number" min="1" className="input" value={horasVigencia} onChange={(e) => setHorasVigencia(e.target.value)} />
+              <input max="2147483647" type="number" min="1" className="input" value={horasVigencia} onChange={(e) => setHorasVigencia(e.target.value)} />
             </div>
             <p className="text-xs text-gray-400">Al confirmar se descuenta el stock y se le avisa al cliente.</p>
             <button className="btn-primary w-full mt-2">Confirmar apartado</button>
@@ -477,7 +477,7 @@ export default function Apartados() {
             {metodoPago === 'EFECTIVO' && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Monto recibido</label>
-                <input type="number" step="0.01" className="input" value={montoRecibido} onChange={(e) => setMontoRecibido(e.target.value)} />
+                <input min="0" max="9999999999.99" type="number" step="0.01" className="input" value={montoRecibido} onChange={(e) => setMontoRecibido(e.target.value)} />
                 {montoRecibido !== '' && (
                   <p className={'text-xs mt-1 ' + (cambioCompletar < 0 ? 'text-red-600' : 'text-emerald-600')}>
                     {cambioCompletar < 0 ? `Falta $${Math.abs(cambioCompletar).toFixed(2)}` : `Cambio: $${cambioCompletar.toFixed(2)}`}
@@ -521,7 +521,7 @@ export default function Apartados() {
             )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Motivo (opcional)</label>
-              <textarea className="input" rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              <textarea maxLength={500} className="input" rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
               {modalCancelar.clienteEmail && (
                 <p className="text-xs text-gray-400 mt-1">Al cancelar, el sistema también le manda un correo con este motivo.</p>
               )}

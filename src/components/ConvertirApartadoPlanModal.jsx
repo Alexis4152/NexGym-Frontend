@@ -11,6 +11,8 @@ import Modal from './Modal.jsx';
 import InicioMembresiaSelector from './InicioMembresiaSelector.jsx';
 import MembresiaRegistradaPanel from './MembresiaRegistradaPanel.jsx';
 import PhoneInput from './PhoneInput.jsx';
+import AvisoMembresiasVigentes, { useMembresiasVigentes } from './AvisoMembresiasVigentes.jsx';
+import CampoDescuentoPlan, { errorDescuentoPlan } from './CampoDescuentoPlan.jsx';
 
 const fmt = (n) => `$${Number(n || 0).toFixed(2)}`;
 
@@ -44,6 +46,10 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
   const [pagoAdicional, setPagoAdicional] = useState('');
   const [metodoPago, setMetodoPago] = useState('EFECTIVO');
   const [enviando, setEnviando] = useState(false);
+  // Si el alumno existente ya tiene otra membresia vigente: aviso de horarios con casilla.
+  const vigentes = useMembresiasVigentes(modo === 'existente' ? alumnoSel?.id : null, apartado.planId);
+  const [aceptaAvisoCruce, setAceptaAvisoCruce] = useState(false);
+  useEffect(() => { setAceptaAvisoCruce(false); }, [alumnoSel?.id, modo]);
 
   useEffect(() => {
     planesApi.listMembresiaPlanesActivos().then(({ data }) => setPlan(data.data.find((p) => p.id === apartado.planId) || null));
@@ -111,6 +117,14 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
       notify('El nombre del alumno es obligatorio', 'error');
       return;
     }
+    if (vigentes.bloqueado) {
+      notify('El alumno ya tiene este plan vigente; para extenderlo usa Renovar', 'error');
+      return;
+    }
+    if (vigentes.requiereAviso && !aceptaAvisoCruce) {
+      notify('Explícale al alumno lo de los horarios y marca la casilla', 'error');
+      return;
+    }
     if (requiereDisciplinas && disciplinaIds.length === 0) {
       notify('Selecciona al menos una disciplina', 'error');
       return;
@@ -149,6 +163,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
         // Se manda lo RECIBIDO: en efectivo el backend abona hasta el saldo y guarda el cambio.
         montoPagoAdicional: recibido > 0 ? recibido : null,
         metodoPago,
+        aceptaAvisoCruce: vigentes.requiereAviso ? aceptaAvisoCruce : null,
       });
       notify(`Membresía dada de alta para ${nombreAlumno}`, 'success');
       // Alumno nuevo: se recarga para tener su codigo QR e imprimirlo.
@@ -190,6 +205,9 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
         <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm">
           <p className="font-medium text-gray-800">{apartado.clienteNombre}</p>
           <p className="text-xs text-gray-500">{apartado.clienteTelefono} · {apartado.clienteEmail}</p>
+          {apartado.avisoCruceAceptadoEn && (
+            <p className="text-xs text-amber-700 mt-1">⚠️ Al apartar en línea aceptó el aviso: ya tenía otra membresía, debe validar que los horarios no se crucen.</p>
+          )}
           <p className="text-xs text-gray-500 mt-1">
             Plan <strong>{apartado.planNombre}</strong> · anticipo pagado con tarjeta: <strong>{fmt(anticipo)}</strong>
           </p>
@@ -222,6 +240,10 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
                   </span>
                   <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setAlumnoSel(null)}>Cambiar</button>
                 </div>
+              ) : null}
+              {alumnoSel ? (
+                <AvisoMembresiasVigentes estado={vigentes} alumnoNombre={alumnoSel.nombre}
+                  acepta={aceptaAvisoCruce} onAcepta={setAceptaAvisoCruce} />
               ) : (
                 <>
                   {coincidencias === null ? (
@@ -261,7 +283,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-gray-600 mb-1">Nombre completo *</label>
-                <input className="input" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
+                <input maxLength={150} className="input" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Teléfono</label>
@@ -269,7 +291,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Correo</label>
-                <input className="input" type="email" value={nuevo.email} onChange={(e) => setNuevo({ ...nuevo, email: e.target.value })} />
+                <input maxLength={150} className="input" type="email" value={nuevo.email} onChange={(e) => setNuevo({ ...nuevo, email: e.target.value })} />
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Fecha de nacimiento</label>
@@ -302,10 +324,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
           value={inicio}
           onChange={setInicio}
         />
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Descuento</label>
-          <input className="input" type="number" step="0.01" min="0" value={descuento} onChange={(e) => setDescuento(e.target.value)} />
-        </div>
+        <CampoDescuentoPlan plan={plan} value={descuento} onChange={setDescuento} />
 
         <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm space-y-1">
           <div className="flex justify-between"><span>Total de la membresía</span><span>{fmt(total)}</span></div>
@@ -319,7 +338,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
             <label className="block text-sm font-medium text-gray-700 mb-1">
               {esEfectivo ? 'Recibido en efectivo (opcional)' : 'Cobrar ahora (opcional)'}
             </label>
-            <input className="input" type="number" step="0.01" min="0" placeholder={`Resta ${fmt(saldoTrasAnticipo)}`} value={pagoAdicional}
+            <input max="99999999.99" className="input" type="number" step="0.01" min="0" placeholder={`Resta ${fmt(saldoTrasAnticipo)}`} value={pagoAdicional}
               onChange={(e) => setPagoAdicional(e.target.value)} />
             {saldoTrasAnticipo > 0 && !pagoAdicional && (
               <button type="button" className="text-xs text-brand-600 hover:underline mt-1" onClick={() => setPagoAdicional(String(saldoTrasAnticipo))}>
@@ -357,7 +376,9 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
 
         <div className="flex gap-2">
           <button type="button" className="btn-secondary flex-1" onClick={onClose}>Cancelar</button>
-          <button className="btn-primary flex-1" disabled={enviando || !plan}>{enviando ? 'Dando de alta...' : 'Dar de alta membresía'}</button>
+          <button className="btn-primary flex-1" disabled={enviando || !plan || vigentes.bloqueado || !!errorDescuentoPlan(plan, descuento) || (vigentes.requiereAviso && !aceptaAvisoCruce)}>
+            {enviando ? 'Dando de alta...' : 'Dar de alta membresía'}
+          </button>
         </div>
       </form>
     </Modal>

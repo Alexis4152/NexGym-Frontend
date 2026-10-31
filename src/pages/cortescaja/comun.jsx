@@ -33,6 +33,41 @@ export const TIPO_MOVIMIENTO = {
 
 export const DESTINO_RETIRO = { DUENO: 'Entregado al dueño', BANCO: 'Depósito bancario', CAJA_FUERTE: 'Caja fuerte' };
 
+export const RESOLUCION_ENTREGA = {
+  RETIRO_NO_REGISTRADO: 'Retiro no registrado',
+  FALTANTE: 'Diferencia confirmada',
+  ERROR_CONTEO: 'Error de conteo',
+};
+
+export const RESOLUCION_ARQUEO = { FALTANTE: 'Faltante confirmado', SOBRANTE: 'Sobrante confirmado', ERROR_CONTEO: 'Error de conteo' };
+
+export const METODO_PAGO_FALTANTE = {
+  CAJA: 'Efectivo a la caja',
+  TRANSFERENCIA: 'Transferencia',
+  EFECTIVO_EXTERNO: 'Efectivo al administrador',
+  NOMINA: 'Descuento de nómina',
+};
+
+export const METODO_PAGO_EXTERNO = { TRANSFERENCIA: 'Transferencia', EFECTIVO_EXTERNO: 'Efectivo externo' };
+
+/** Cortes abiertos (de las cajas visibles) para elegir a qué caja entra o de cuál sale un pago. */
+export const cortesAbiertosDe = (cajas) => (cajas || [])
+  .filter((c) => c.corteAbierto)
+  .map((c) => ({ ...c.corteAbierto, cajaNombre: c.nombre, sucursalNombre: c.sucursalNombre }));
+
+/** Opción de radio grande ("¿Qué pasó?"), mismo patrón que DemoPV. */
+export function OpcionRadio({ name, checked, onChange, titulo, descripcion }) {
+  return (
+    <label className={'flex gap-3 items-start p-3 rounded-lg cursor-pointer ' + (checked ? 'border-2 border-brand-500 bg-brand-50' : 'border border-gray-200')}>
+      <input type="radio" name={name} className="mt-1" checked={checked} onChange={onChange} />
+      <span>
+        <span className="block font-semibold text-sm text-gray-800">{titulo}</span>
+        <span className="block text-xs text-gray-500">{descripcion}</span>
+      </span>
+    </label>
+  );
+}
+
 export function Fila({ label, children, fuerte, tono }) {
   return (
     <div className={'flex justify-between gap-3 ' + (fuerte ? 'font-semibold text-gray-900 ' : 'text-gray-600 ') + (tono || '')}>
@@ -152,7 +187,7 @@ export function useConfirmacionMonto() {
       return (
         <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-2">
           <p className="text-sm text-amber-800">⚠️ {pedir}</p>
-          <input type="number" step="0.01" className="input" placeholder="Vuelve a escribir el monto" autoFocus
+          <input max="9999999999.99" type="number" step="0.01" className="input" placeholder="Vuelve a escribir el monto" autoFocus
             value={reescrito} onChange={(e) => setReescrito(e.target.value)} />
           {reescrito !== '' && !coincide && <p className="text-xs text-red-600">No coincide con {fmt(monto)}</p>}
         </div>

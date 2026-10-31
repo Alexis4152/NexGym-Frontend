@@ -255,7 +255,7 @@ export default function Caja() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Monto</label>
-              <input type="number" step="0.01" className="input" value={form.monto} onChange={(e) => setForm({ ...form, monto: e.target.value })} />
+              <input min="0" max="99999999.99" type="number" step="0.01" className="input" value={form.monto} onChange={(e) => setForm({ ...form, monto: e.target.value })} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Metodo de pago</label>
@@ -268,7 +268,7 @@ export default function Caja() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Descripcion</label>
-              <input className="input" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
+              <input maxLength={300} className="input" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Comprobante (PDF o imagen, opcional)</label>
@@ -290,7 +290,7 @@ export default function Caja() {
           <form onSubmit={handleRechazarSubmit} className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Motivo (obligatorio)</label>
-              <textarea className="input" rows={3} value={modalRechazar.motivo} onChange={(e) => setModalRechazar({ ...modalRechazar, motivo: e.target.value })} />
+              <textarea maxLength={300} className="input" rows={3} value={modalRechazar.motivo} onChange={(e) => setModalRechazar({ ...modalRechazar, motivo: e.target.value })} />
             </div>
             <button className="btn-danger w-full mt-2">Rechazar egreso</button>
           </form>

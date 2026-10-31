@@ -10,6 +10,8 @@ import { printVentaTicket } from '../utils/printer';
 import Modal from '../components/Modal.jsx';
 import RegistrarMembresiaForm from '../components/RegistrarMembresiaForm.jsx';
 import { describirPlan, planLleno, textoCupo } from '../utils/planes.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { maximoDescuento, textoTope, tieneTope } from '../utils/descuentos.js';
 
 const SCAN_GAP_MS = 50;
 const MIN_CODE_LENGTH = 3;
@@ -36,7 +38,8 @@ function lineGross(item) {
 }
 function lineDescuento(item) {
   const d = Number(item.descuento || 0);
-  return Math.min(Math.max(d, 0), lineGross(item));
+  // Nunca pasa del tope del articulo (el backend lo valida de nuevo).
+  return Math.min(Math.max(d, 0), maximoDescuento(item.precioUnitario, item.cantidad, item.descuentoMaximoMonto, item.descuentoMaximoPorcentaje));
 }
 function lineSubtotal(item) {
   return lineGross(item) - lineDescuento(item);
@@ -44,6 +47,8 @@ function lineSubtotal(item) {
 
 export default function VentaPos() {
   const [tab, setTab] = useState('productos');
+  const { hasPermiso } = useAuth();
+  const puedeDescontar = hasPermiso('DESCUENTOS_APLICAR');
   const [planes, setPlanes] = useState([]);
   const [planSeleccionado, setPlanSeleccionado] = useState(null);
   const [modalRegistrarMembresia, setModalRegistrarMembresia] = useState(false);
@@ -236,6 +241,7 @@ export default function VentaPos() {
       return [...prev, {
         articuloId: articulo.id, nombre: articulo.nombre, precioUnitario: Number(articulo.precioVenta || 0),
         cantidad: 1, stock: articulo.stock, descuento: 0,
+        descuentoMaximoMonto: articulo.descuentoMaximoMonto, descuentoMaximoPorcentaje: articulo.descuentoMaximoPorcentaje,
       }];
     });
     notify(`"${articulo.nombre}" agregado`, 'success');
@@ -624,7 +630,7 @@ export default function VentaPos() {
                   <td>
                     <div className="flex items-center gap-1">
                       <button type="button" className="w-6 h-6 rounded bg-gray-100 hover:bg-gray-200" onClick={() => updateCantidad(item.articuloId, item.cantidad - 1)}>-</button>
-                      <input
+                      <input maxLength={9}
                         className="w-12 text-center border border-gray-200 rounded text-sm"
                         value={item.cantidad}
                         onChange={(e) => updateCantidad(item.articuloId, Number(e.target.value) || 1)}
@@ -634,12 +640,25 @@ export default function VentaPos() {
                     <p className="text-xs text-gray-400">disp. {item.stock}</p>
                   </td>
                   <td>
-                    <input
-                      type="number" min="0" step="0.01"
-                      className="w-20 border border-gray-200 rounded text-sm px-1 py-0.5"
-                      value={item.descuento}
-                      onChange={(e) => updateDescuento(item.articuloId, Number(e.target.value) || 0)}
-                    />
+                    {puedeDescontar && tieneTope(item.descuentoMaximoMonto, item.descuentoMaximoPorcentaje) ? (
+                      <>
+                        <input max="9999999999.99"
+                          type="number" min="0" step="0.01"
+                          className="w-20 border border-gray-200 rounded text-sm px-1 py-0.5"
+                          value={item.descuento}
+                          onChange={(e) => updateDescuento(item.articuloId, Number(e.target.value) || 0)}
+                        />
+                        <p className={'text-xs ' + (Number(item.descuento || 0) > lineDescuento(item) ? 'text-red-500' : 'text-gray-400')}>
+                          {Number(item.descuento || 0) > lineDescuento(item)
+                            ? `máx. $${lineDescuento(item).toFixed(2)}`
+                            : textoTope(item.descuentoMaximoMonto, item.descuentoMaximoPorcentaje, true)}
+                        </p>
+                      </>
+                    ) : (
+                      <span className="text-xs text-gray-400" title={puedeDescontar ? 'El dueño no le ha fijado un tope de descuento' : 'No tienes permiso para aplicar descuentos'}>
+                        {puedeDescontar ? 'Sin descuento' : '—'}
+                      </span>
+                    )}
                   </td>
                   <td className="font-medium text-gray-800">${lineSubtotal(item).toFixed(2)}</td>
                   <td>
@@ -676,13 +695,13 @@ export default function VentaPos() {
 
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1">Cliente (opcional, o escanea su QR)</label>
-          <input className="input" placeholder="Nombre del cliente o escanea su QR" value={clienteNombre}
+          <input maxLength={150} className="input" placeholder="Nombre del cliente o escanea su QR" value={clienteNombre}
             onChange={(e) => setClienteNombre(e.target.value)} onKeyDown={handleClienteKeyDown} />
         </div>
 
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1">Correo para enviar el ticket (opcional)</label>
-          <input className="input" placeholder="cliente@correo.com" value={clienteEmail} onChange={(e) => setClienteEmail(e.target.value)} />
+          <input maxLength={150} className="input" placeholder="cliente@correo.com" value={clienteEmail} onChange={(e) => setClienteEmail(e.target.value)} />
         </div>
 
         <div>
@@ -695,7 +714,7 @@ export default function VentaPos() {
         {metodoPago === 'EFECTIVO' && (
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">¿Con cuanto paga el cliente?</label>
-            <input type="number" step="0.01" className="input" value={montoRecibido} onChange={(e) => setMontoRecibido(e.target.value)} />
+            <input min="0" max="9999999999.99" type="number" step="0.01" className="input" value={montoRecibido} onChange={(e) => setMontoRecibido(e.target.value)} />
             {montoRecibido !== '' && (
               <p className={'text-xs mt-1 ' + (cambio < 0 ? 'text-red-600' : 'text-emerald-600')}>
                 {cambio < 0 ? `Falta por cobrar: $${Math.abs(cambio).toFixed(2)}` : `Cambio a entregar: $${cambio.toFixed(2)}`}

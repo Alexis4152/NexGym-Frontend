@@ -9,6 +9,8 @@ import { useNotify } from '../context/NotifyContext.jsx';
 import { describirPlan, planLleno, textoCupo } from '../utils/planes.js';
 import InicioMembresiaSelector from './InicioMembresiaSelector.jsx';
 import MembresiaRegistradaPanel from './MembresiaRegistradaPanel.jsx';
+import AvisoMembresiasVigentes, { useMembresiasVigentes } from './AvisoMembresiasVigentes.jsx';
+import CampoDescuentoPlan, { errorDescuentoPlan } from './CampoDescuentoPlan.jsx';
 
 const emptyForm = {
   alumnoId: '', planId: '', disciplinaIds: [],
@@ -64,6 +66,10 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
   const cambio = esEfectivo ? Math.max(0, recibido - totalContratado) : 0;
   // Despues de registrar: pantalla final con cambio y ticket.
   const [registrada, setRegistrada] = useState(null); // { membresia, cambio }
+  // Mismo plan vigente: bloqueado (usar Renovar). Otro plan vigente: aviso de horarios con casilla.
+  const vigentes = useMembresiasVigentes(form.alumnoId, form.planId);
+  const [aceptaAvisoCruce, setAceptaAvisoCruce] = useState(false);
+  useEffect(() => { setAceptaAvisoCruce(false); }, [form.alumnoId, form.planId]);
 
   function toggleDisciplina(id) {
     setForm((f) => {
@@ -111,6 +117,14 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
       notify('Este plan ya alcanzo su cupo maximo de alumnos', 'error');
       return;
     }
+    if (vigentes.bloqueado) {
+      notify('El alumno ya tiene este plan vigente; para extenderlo usa Renovar', 'error');
+      return;
+    }
+    if (vigentes.requiereAviso && !aceptaAvisoCruce) {
+      notify('Explícale al alumno lo de los horarios y marca la casilla', 'error');
+      return;
+    }
     if (!esEfectivo && recibido > totalContratado) {
       notify(`Con ${form.metodoPago.toLowerCase()} no hay cambio: el pago no puede pasar del total ($${totalContratado.toFixed(2)})`, 'error');
       return;
@@ -133,10 +147,13 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
         descuento: Number(form.descuento || 0),
         montoPagoInicial: form.montoPagoInicial ? Number(form.montoPagoInicial) : null,
         metodoPago: form.metodoPago,
+        aceptaAvisoCruce: vigentes.requiereAviso ? aceptaAvisoCruce : null,
       });
       setRegistrada({ membresia: data.data, cambio });
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo registrar la membresia', 'error');
+      const datos = err.response?.data?.data;
+      const primerError = datos && typeof datos === 'object' && !Array.isArray(datos) ? Object.values(datos)[0] : null;
+      notify(primerError || err.response?.data?.message || 'No se pudo registrar la membresia', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -237,6 +254,11 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
         </div>
       )}
 
+      {form.alumnoId && form.planId && (
+        <AvisoMembresiasVigentes estado={vigentes} alumnoNombre={alumnoSel?.nombre || alumnoQuery}
+          acepta={aceptaAvisoCruce} onAcepta={setAceptaAvisoCruce} />
+      )}
+
       <InicioMembresiaSelector
         planId={form.planId}
         alumno={alumnoSel}
@@ -244,10 +266,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
         value={inicio}
         onChange={setInicio}
       />
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Descuento</label>
-        <input className="input" type="number" step="0.01" value={form.descuento} onChange={(e) => setForm({ ...form, descuento: e.target.value })} />
-      </div>
+      <CampoDescuentoPlan plan={planSeleccionado} value={form.descuento} onChange={(v) => setForm({ ...form, descuento: v })} />
       {planSeleccionado && (
         <p className="text-sm text-gray-600">Total contratado: <strong>${totalContratado.toFixed(2)}</strong></p>
       )}
@@ -256,7 +275,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
           <label className="block text-sm font-medium text-gray-700 mb-1">
             {esEfectivo ? 'Recibido en efectivo (opcional)' : 'Pago inicial (opcional)'}
           </label>
-          <input className="input" type="number" step="0.01" value={form.montoPagoInicial} onChange={(e) => setForm({ ...form, montoPagoInicial: e.target.value })} />
+          <input min="0" max="99999999.99" className="input" type="number" step="0.01" value={form.montoPagoInicial} onChange={(e) => setForm({ ...form, montoPagoInicial: e.target.value })} />
           {totalContratado > 0 && !form.montoPagoInicial && (
             <button type="button" className="text-xs text-brand-600 hover:underline mt-1"
               onClick={() => setForm({ ...form, montoPagoInicial: String(totalContratado) })}>
@@ -288,7 +307,10 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
       )}
       <div className="flex gap-2 mt-2">
         {onCancel && <button type="button" className="btn-secondary flex-1" onClick={onCancel}>Cancelar</button>}
-        <button className="btn-primary flex-1" disabled={submitting || !corteAbierto}>{submitting ? 'Registrando...' : 'Registrar'}</button>
+        <button className="btn-primary flex-1"
+          disabled={submitting || !corteAbierto || vigentes.bloqueado || !!errorDescuentoPlan(planSeleccionado, form.descuento) || (vigentes.requiereAviso && !aceptaAvisoCruce)}>
+          {submitting ? 'Registrando...' : 'Registrar'}
+        </button>
       </div>
     </form>
   );

@@ -83,22 +83,22 @@ export default function CorreoSistema() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-gray-100 pt-4">
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700 mb-1">Host SMTP</label>
-            <input type="text" className="input" required value={form.smtpHost}
+            <input maxLength={150} type="text" className="input" required value={form.smtpHost}
               onChange={(e) => setForm({ ...form, smtpHost: e.target.value })} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Puerto</label>
-            <input type="number" className="input" required value={form.smtpPort}
+            <input min="1" max="65535" type="number" className="input" required value={form.smtpPort}
               onChange={(e) => setForm({ ...form, smtpPort: e.target.value })} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Cuenta (usuario)</label>
-            <input type="email" className="input" required value={form.smtpUsername}
+            <input maxLength={150} type="email" className="input" required value={form.smtpUsername}
               onChange={(e) => setForm({ ...form, smtpUsername: e.target.value })} />
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700 mb-1">Contraseña</label>
-            <input type="password" className="input" autoComplete="new-password"
+            <input maxLength={150} type="password" className="input" autoComplete="new-password"
               placeholder={passwordConfigured ? 'Ya hay una guardada — déjalo en blanco para conservarla' : 'Sin configurar'}
               value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             <p className="text-xs text-gray-400 mt-1">

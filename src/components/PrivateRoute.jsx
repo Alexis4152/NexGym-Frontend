@@ -16,6 +16,10 @@ export default function PrivateRoute({ children, section, adminOnly, superAdminO
     // Evita el loop de redireccion: si ya estamos en /change-password, deja renderizarla.
     return pathname === '/change-password' ? children : <Navigate to="/change-password" replace />;
   }
+  // Primer login: aceptar Términos y Aviso de privacidad antes que cualquier otra cosa.
+  if (user.debeAceptarTerminos) {
+    return pathname === '/aceptar-terminos' ? children : <Navigate to="/aceptar-terminos" replace />;
+  }
   if (isPlatformActor && !user.centroId && !actingCentroId) {
     return pathname === '/select-centro' ? children : <Navigate to="/select-centro" replace />;
   }

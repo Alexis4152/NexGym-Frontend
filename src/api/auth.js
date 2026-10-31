@@ -8,3 +8,5 @@ export const forgotPassword = (email) => api.post('/auth/forgot-password', { ema
 export const resetPassword = (token, newPassword) => api.post('/auth/reset-password', { token, newPassword });
 export const changePassword = (currentPassword, newPassword) =>
   api.post('/auth/change-password', { currentPassword, newPassword });
+export const aceptarTerminos = () =>
+  api.post('/auth/aceptar-terminos', { aceptaTerminos: true, aceptaAvisoPrivacidad: true });

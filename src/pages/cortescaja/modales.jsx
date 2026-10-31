@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as cortesCajaApi from '../../api/cortesCaja';
 import * as cajasApi from '../../api/cajasRegistradoras';
 import * as cajaLibroApi from '../../api/caja';
+import * as reembolsosApi from '../../api/reembolsos';
 import { useNotify } from '../../context/NotifyContext.jsx';
 import Modal from '../../components/Modal.jsx';
 import {
@@ -81,7 +82,7 @@ export function AbrirCorteModal({ caja, onClose, onAbierto }) {
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">¿Cuánto efectivo contaste? *</label>
-          <input type="number" step="0.01" min="0" className="input" value={contado} autoFocus
+          <input max="9999999999.99" type="number" step="0.01" min="0" className="input" value={contado} autoFocus
             onChange={(e) => { setContado(e.target.value); conf.reiniciar(); }} />
           {difiere && (
             <p className="text-xs text-red-600 mt-1">
@@ -92,7 +93,7 @@ export function AbrirCorteModal({ caja, onClose, onAbierto }) {
         {conf.campo(contado)}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Nota {difiere ? '*' : '(opcional)'}</label>
-          <textarea className="input" rows={2} value={nota} onChange={(e) => setNota(e.target.value)}
+          <textarea maxLength={500} className="input" rows={2} value={nota} onChange={(e) => setNota(e.target.value)}
             placeholder={difiere ? 'Explica la diferencia (un administrador la revisará)' : ''} />
         </div>
         <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
@@ -123,17 +124,28 @@ export function CerrarCorteModal({ corte, resumen, onClose, onCerrado }) {
     e.preventDefault();
     if (contado === '') { notify('Escribe cuánto efectivo contaste', 'error'); return; }
     if (difiere && !notas.trim()) { notify('El efectivo no cuadra: escribe una nota', 'error'); return; }
+    const caja = corte.cajaNombre || 'la caja';
     if (!conf.pidiendo) {
-      const ok = await confirmDialog(`¿Cerrar el corte con ${fmt(contado)} contados? Ese efectivo queda en la caja para el siguiente turno.`, { danger: true });
+      const ok = await confirmDialog(finDeDia
+        ? `¿Hacer el corte de fin de día con ${fmt(contado)} contados? Se enviará el reporte del día de ${caja} y la caja no se podrá volver a abrir hasta mañana.`
+        : `¿Cerrar el corte con ${fmt(contado)} contados? Ese efectivo queda en la caja para el siguiente turno.`, { danger: true });
       if (!ok) return;
+      // Fin de día: segunda confirmación, porque bloquea la caja y manda el reporte.
+      if (finDeDia && !(await confirmDialog(
+        `Confirma de nuevo: ${caja} quedará CERRADA hasta mañana y se enviará el reporte del día. Esta acción no se puede deshacer.`,
+        { danger: true }))) return;
     }
     setEnviando(true);
     try {
-      const { data } = await cortesCajaApi.cerrarCorteCaja(corte.id, {
+      const payload = {
         montoContado: Number(contado),
         notas: notas.trim() || null,
         confirmacionDiferenciaGrande: conf.confirmado(contado),
-      });
+      };
+      const { data } = finDeDia
+        ? await cortesCajaApi.finDeDiaCorte(corte.id, payload)
+        : await cortesCajaApi.cerrarCorteCaja(corte.id, payload);
+      if (finDeDia) notify('Corte de fin de día realizado; se envió el reporte del día', 'success');
       onCerrado(data.data);
     } catch (err) {
       if (!conf.esDiferenciaGrande(err)) notify(errorDe(err, 'No se pudo cerrar el corte'), 'error');
@@ -143,7 +155,7 @@ export function CerrarCorteModal({ corte, resumen, onClose, onCerrado }) {
   }
 
   return (
-    <Modal title="Cerrar corte (arqueo)" onClose={onClose}>
+    <Modal title={finDeDia ? 'Corte de fin de día (arqueo)' : 'Cerrar corte (arqueo)'} onClose={onClose}>
       <form onSubmit={enviar} className="space-y-3">
         <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm space-y-1">
           <Fila label="Fondo inicial">{fmt(resumen.montoInicial)}</Fila>
@@ -152,6 +164,7 @@ export function CerrarCorteModal({ corte, resumen, onClose, onCerrado }) {
           <Fila label="Entradas">+{fmt(resumen.totalEntradas)}</Fila>
           <Fila label="Gastos">−{fmt(resumen.totalGastos)}</Fila>
           <Fila label="Retiros">−{fmt(resumen.totalRetiros)}</Fila>
+          {Number(resumen.totalReembolsos) > 0 && <Fila label="Reembolsos pagados">−{fmt(resumen.totalReembolsos)}</Fila>}
           {Number(resumen.totalPrestamosSalida) > 0 && <Fila label="Préstamos a otras cajas">−{fmt(resumen.totalPrestamosSalida)}</Fila>}
           {ciego
             ? <p className="text-xs text-gray-500 pt-1">Conteo ciego: verás cuánto debía haber después de cerrar.</p>
@@ -159,17 +172,23 @@ export function CerrarCorteModal({ corte, resumen, onClose, onCerrado }) {
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Efectivo contado en la caja *</label>
-          <input type="number" step="0.01" min="0" className="input" value={contado} autoFocus
+          <input max="9999999999.99" type="number" step="0.01" min="0" className="input" value={contado} autoFocus
             onChange={(e) => { setContado(e.target.value); conf.reiniciar(); }} />
           {difiere && <p className="text-xs text-red-600 mt-1">Diferencia: {Number(contado) > esperado ? '+' : ''}{fmt(Number(contado) - esperado)}</p>}
         </div>
         {conf.campo(contado)}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Notas {difiere ? '*' : '(opcional)'}</label>
-          <textarea className="input" rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
+          <textarea maxLength={300} className="input" rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
         </div>
+        {finDeDia && (
+          <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-sm text-red-900 space-y-1">
+            <p className="font-semibold">Este es el último corte del día de {corte.cajaNombre || 'esta caja'}.</p>
+            <p>Se enviará un correo con el Excel de los cortes de hoy de esta caja a los destinatarios configurados, y no se podrá volver a abrir hasta mañana (salvo que un administrador la reabra). Lo contado se queda en la caja.</p>
+          </div>
+        )}
         <button className="btn-danger w-full" disabled={enviando || (conf.pidiendo && !conf.confirmado(contado))}>
-          {enviando ? 'Cerrando...' : 'Cerrar corte'}
+          {enviando ? 'Cerrando...' : finDeDia ? 'Hacer corte de fin de día' : 'Cerrar corte'}
         </button>
       </form>
     </Modal>
@@ -181,10 +200,12 @@ const TIPOS = {
   salida: [
     { value: 'GASTO', label: 'Gasto' },
     { value: 'RETIRO', label: 'Retiro (solo administradores)', soloAdmin: true },
+    { value: 'REEMBOLSO', label: 'Pagar un reembolso pendiente' },
     { value: 'PRESTAMO_SALIDA', label: 'Préstamo a otra caja' },
   ],
   entrada: [
     { value: 'FONDO', label: 'Entrada de cambio / fondo extra' },
+    { value: 'APORTE', label: 'Aporte (alguien puso dinero de su bolsa)' },
     { value: 'PRESTAMO_ENTRADA', label: 'Préstamo recibido de otra caja' },
   ],
 };
@@ -193,37 +214,52 @@ const TIPOS = {
 export function MovimientoCorteModal({ corte, grupo, esAdmin, cajas, onClose, onRegistrado }) {
   const { notify, confirmDialog } = useNotify();
   const opciones = TIPOS[grupo].filter((t) => !t.soloAdmin || esAdmin);
-  const [form, setForm] = useState({ tipo: opciones[0].value, monto: '', concepto: '', categoriaId: '', destino: '', personaId: '', cajaContraparteId: '', referencia: '', comprobanteUrl: null });
+  const [form, setForm] = useState({ tipo: opciones[0].value, monto: '', concepto: '', categoriaId: '', destino: '', personaId: '', cajaContraparteId: '', referencia: '', comprobanteUrl: null, reembolsoId: '' });
   const [categorias, setCategorias] = useState([]);
   const [personas, setPersonas] = useState([]);
+  const [reembolsos, setReembolsos] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const otrasCajas = (cajas || []).filter((c) => c.id !== corte.cajaId);
+  const esReembolso = form.tipo === 'REEMBOLSO';
+  const reembolso = (reembolsos || []).find((r) => String(r.id) === String(form.reembolsoId));
+  // Un pago de reembolso es siempre por el monto completo del reembolso elegido.
+  const monto = esReembolso ? (reembolso ? Number(reembolso.monto) : 0) : Number(form.monto || 0);
 
   useEffect(() => {
     cajaLibroApi.listCategoriasMovimiento('EGRESO').then(({ data }) => setCategorias(data.data)).catch(() => setCategorias([]));
-    if (esAdmin) cajasApi.listPersonasCaja().then(({ data }) => setPersonas(data.data)).catch(() => {});
-  }, [esAdmin]);
+    cajasApi.listPersonasCaja().then(({ data }) => setPersonas(data.data)).catch(() => {});
+    if (grupo === 'salida') {
+      reembolsosApi.listReembolsos('PENDIENTE', 0, 100).then(({ data }) => setReembolsos(data.data.content)).catch(() => setReembolsos([]));
+    }
+  }, [grupo]);
 
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }));
 
   async function enviar(e) {
     e.preventDefault();
-    if (!form.monto || Number(form.monto) <= 0) { notify('Captura un monto mayor a cero', 'error'); return; }
+    if (esReembolso && !reembolso) { notify('Elige el reembolso a pagar', 'error'); return; }
+    if (!esReembolso && (!form.monto || Number(form.monto) <= 0)) { notify('Captura un monto mayor a cero', 'error'); return; }
+    if (form.tipo === 'APORTE' && !form.personaId) { notify('Indica quién puso el dinero', 'error'); return; }
+    if (form.tipo === 'APORTE' && !form.concepto.trim()) { notify('Escribe el motivo del aporte', 'error'); return; }
     const tipoLabel = opciones.find((t) => t.value === form.tipo)?.label.replace(/ \(.*\)$/, '') || form.tipo;
-    if (!(await confirmarAccion(confirmDialog, `¿Registrar ${tipoLabel.toLowerCase()} por ${fmt(form.monto)}?`,
+    const msg = esReembolso
+      ? `¿Pagar ${fmt(monto)} a ${reembolso.personaNombre} con efectivo de la caja?`
+      : `¿Registrar ${tipoLabel.toLowerCase()} por ${fmt(monto)}?`;
+    if (!(await confirmarAccion(confirmDialog, msg,
       { title: 'Confirmar movimiento de efectivo', confirmLabel: 'Sí, registrar' }))) return;
     setEnviando(true);
     try {
       await cortesCajaApi.registrarMovimientoCorte(corte.id, {
         tipo: form.tipo,
-        monto: Number(form.monto),
+        monto: esReembolso ? null : Number(form.monto),
         concepto: form.concepto.trim() || null,
         categoriaId: form.tipo === 'GASTO' ? (form.categoriaId ? Number(form.categoriaId) : null) : null,
         destino: form.tipo === 'RETIRO' ? form.destino || null : null,
-        personaId: form.tipo === 'RETIRO' && form.personaId ? Number(form.personaId) : null,
+        personaId: (form.tipo === 'RETIRO' || form.tipo === 'APORTE') && form.personaId ? Number(form.personaId) : null,
         cajaContraparteId: form.tipo.startsWith('PRESTAMO') && form.cajaContraparteId ? Number(form.cajaContraparteId) : null,
         referencia: form.referencia.trim() || null,
         comprobanteUrl: form.comprobanteUrl,
+        reembolsoId: esReembolso ? Number(form.reembolsoId) : null,
       });
       notify('Movimiento registrado', 'success');
       onRegistrado();
@@ -243,10 +279,42 @@ export function MovimientoCorteModal({ corte, grupo, esAdmin, cajas, onClose, on
             {opciones.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Monto *</label>
-          <input type="number" step="0.01" min="0" className="input" value={form.monto} onChange={(e) => set('monto', e.target.value)} autoFocus />
-        </div>
+        {esReembolso ? (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Reembolso a pagar *</label>
+            {reembolsos === null ? <p className="text-xs text-gray-400">Cargando...</p>
+              : reembolsos.length === 0 ? <p className="text-sm text-gray-500">No hay reembolsos pendientes.</p> : (
+                <select className="input" value={form.reembolsoId} onChange={(e) => set('reembolsoId', e.target.value)}>
+                  <option value="">Selecciona...</option>
+                  {reembolsos.map((r) => (
+                    <option key={r.id} value={r.id}>{r.personaNombre} · {fmt(r.monto)}{r.motivo ? ` · ${r.motivo}` : ''}</option>
+                  ))}
+                </select>
+              )}
+            {reembolso && <p className="text-xs text-gray-500 mt-1">Se paga completo: {fmt(reembolso.monto)} a {reembolso.personaNombre}.</p>}
+          </div>
+        ) : (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Monto *</label>
+            <input max="9999999999.99" type="number" step="0.01" min="0" className="input" value={form.monto} onChange={(e) => set('monto', e.target.value)} autoFocus />
+          </div>
+        )}
+        {form.tipo === 'APORTE' && (
+          <>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">¿Quién puso el dinero? *</label>
+              <select className="input" value={form.personaId} onChange={(e) => set('personaId', e.target.value)}>
+                <option value="">Selecciona...</option>
+                {personas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Motivo *</label>
+              <input className="input" maxLength={150} value={form.concepto} onChange={(e) => set('concepto', e.target.value)} placeholder="Ej. faltaba cambio para dar a un cliente" />
+              <p className="text-xs text-gray-400 mt-1">Queda como reembolso pendiente: el centro le debe ese dinero a la persona hasta que se le pague.</p>
+            </div>
+          </>
+        )}
         {form.tipo === 'GASTO' && (
           <>
             <div>
@@ -357,7 +425,7 @@ export function ForzarCierreModal({ corte, onClose, onCerrado }) {
         {pideMonto && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Efectivo contado *</label>
-            <input type="number" step="0.01" min="0" className="input" value={form.montoContado} onChange={(e) => set('montoContado', e.target.value)} />
+            <input max="9999999999.99" type="number" step="0.01" min="0" className="input" value={form.montoContado} onChange={(e) => set('montoContado', e.target.value)} />
           </div>
         )}
         {form.metodoConteo === 'REPORTADO_REMOTO' && (
@@ -423,7 +491,7 @@ export function MovimientoCajaCerradaModal({ caja, tipo, onClose, onRegistrado }
         <p className="text-sm text-gray-600">Hay {fmt(actual)} pendientes de entregar al siguiente turno.</p>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Monto *</label>
-          <input type="number" step="0.01" min="0" className="input" value={form.monto} onChange={(e) => set('monto', e.target.value)} autoFocus />
+          <input max="9999999999.99" type="number" step="0.01" min="0" className="input" value={form.monto} onChange={(e) => set('monto', e.target.value)} autoFocus />
           {form.monto && <p className="text-xs text-gray-500 mt-1">Quedarán {fmt(restante)}</p>}
         </div>
         {tipo === 'RETIRO' && (
@@ -444,7 +512,7 @@ export function MovimientoCajaCerradaModal({ caja, tipo, onClose, onRegistrado }
           Conté lo que queda en la caja
         </label>
         {form.contar && (
-          <input type="number" step="0.01" min="0" className="input" placeholder="Lo que quedó contado" value={form.restanteContado}
+          <input max="9999999999.99" type="number" step="0.01" min="0" className="input" placeholder="Lo que quedó contado" value={form.restanteContado}
             onChange={(e) => set('restanteContado', e.target.value)} />
         )}
         <button className="btn-primary w-full" disabled={enviando}>{enviando ? 'Registrando...' : 'Registrar'}</button>

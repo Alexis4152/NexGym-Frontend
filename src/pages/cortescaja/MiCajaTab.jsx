@@ -19,7 +19,7 @@ export default function MiCajaTab({ onCambio }) {
   const [movimientos, setMovimientos] = useState([]);
   const [cajas, setCajas] = useState([]);
   const [abrirEn, setAbrirEn] = useState(null);
-  const [cerrando, setCerrando] = useState(false);
+  const [cerrando, setCerrando] = useState(null); // 'traspaso' | 'finDia'
   const [movGrupo, setMovGrupo] = useState(null); // 'entrada' | 'salida'
   const [recienCerrado, setRecienCerrado] = useState(null);
 
@@ -57,11 +57,15 @@ export default function MiCajaTab({ onCambio }) {
       <div className="space-y-4">
         {recienCerrado && (
           <div className="card border border-emerald-200 bg-emerald-50 text-sm space-y-1">
-            <p className="font-semibold text-emerald-800">✅ Corte cerrado</p>
+            <p className="font-semibold text-emerald-800">✅ {recienCerrado.finDia ? 'Corte de fin de día realizado' : 'Corte cerrado'}</p>
             {recienCerrado.montoFinal != null && <Fila label="Efectivo esperado">{fmt(recienCerrado.montoFinal)}</Fila>}
             <Fila label="Efectivo contado">{fmt(recienCerrado.montoContado)}</Fila>
             <Fila label="Diferencia"><Diferencia valor={recienCerrado.diferenciaEfectivo} /></Fila>
-            <p className="text-xs text-emerald-700 pt-1">Lo contado quedó en {recienCerrado.cajaNombre} para el siguiente turno.</p>
+            <p className="text-xs text-emerald-700 pt-1">
+              {recienCerrado.finDia
+                ? `Lo contado quedó en ${recienCerrado.cajaNombre} para mañana; se envió el reporte del día.`
+                : `Lo contado quedó en ${recienCerrado.cajaNombre} para el siguiente turno.`}
+            </p>
           </div>
         )}
         <div className="card">
@@ -72,8 +76,10 @@ export default function MiCajaTab({ onCambio }) {
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {disponibles.map((c) => {
                 const enUso = !!c.corteAbierto;
+                // Tras su corte de fin de día solo un administrador la vuelve a abrir hoy.
+                const bloqueada = !enUso && c.finDia && !esAdmin;
                 return (
-                  <div key={c.id} className={'border rounded-lg p-3 ' + (enUso ? 'border-gray-200 bg-gray-50' : 'border-brand-200')}>
+                  <div key={c.id} className={'border rounded-lg p-3 ' + (enUso || bloqueada ? 'border-gray-200 bg-gray-50' : 'border-brand-200')}>
                     <p className="font-semibold text-gray-800">{c.nombre}</p>
                     {c.sucursalNombre && <p className="text-xs text-gray-400">{c.sucursalNombre}</p>}
                     {enUso ? (
@@ -83,9 +89,14 @@ export default function MiCajaTab({ onCambio }) {
                         {c.pendiente?.monto != null ? <>Recibirás <strong>{fmt(c.pendiente.monto)}</strong></> : 'Sin entrega previa'}
                       </p>
                     )}
-                    <button type="button" className="btn-primary w-full text-sm mt-3" disabled={enUso || !hasPermiso('CAJA_ABRIR')}
+                    {!enUso && c.finDia && (
+                      <p className="text-xs text-purple-700 mt-1">
+                        Ya hizo su corte de fin de día.{esAdmin ? ' Como administrador puedes volver a abrirla.' : ' Se podrá abrir mañana.'}
+                      </p>
+                    )}
+                    <button type="button" className="btn-primary w-full text-sm mt-3" disabled={enUso || bloqueada || !hasPermiso('CAJA_ABRIR')}
                       onClick={() => { setRecienCerrado(null); setAbrirEn(c); }}>
-                      {enUso ? 'Ocupada' : 'Recibir y abrir corte'}
+                      {enUso ? 'Ocupada' : bloqueada ? 'Cerrada por fin de día' : 'Recibir y abrir corte'}
                     </button>
                   </div>
                 );
@@ -118,7 +129,12 @@ export default function MiCajaTab({ onCambio }) {
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-secondary text-sm" onClick={() => setMovGrupo('entrada')}>+ Entrada</button>
           <button type="button" className="btn-secondary text-sm" onClick={() => setMovGrupo('salida')}>− Salida</button>
-          <button type="button" className="btn-danger text-sm" disabled={!hasPermiso('CAJA_CERRAR')} onClick={() => setCerrando(true)}>Cerrar corte</button>
+          <button type="button" className="btn-danger text-sm" disabled={!hasPermiso('CAJA_CERRAR')} onClick={() => setCerrando('traspaso')}
+            title="Cierras tu turno; lo contado queda en la caja para quien la abra después">Cerrar corte</button>
+          {corte.cajaId && (
+            <button type="button" className="btn-danger text-sm" disabled={!hasPermiso('CAJA_CERRAR')} onClick={() => setCerrando('finDia')}
+              title="Último corte del día: manda el reporte del día de esta caja y la bloquea hasta mañana">Corte de fin de día</button>
+          )}
         </div>
       </div>
 
@@ -132,6 +148,7 @@ export default function MiCajaTab({ onCambio }) {
             <Fila label="Entradas">+{fmt(resumen.totalEntradas)}</Fila>
             <Fila label="Gastos">−{fmt(resumen.totalGastos)}</Fila>
             <Fila label="Retiros">−{fmt(resumen.totalRetiros)}</Fila>
+            {Number(resumen.totalReembolsos) > 0 && <Fila label="Reembolsos pagados">−{fmt(resumen.totalReembolsos)}</Fila>}
             {Number(resumen.totalPrestamosSalida) > 0 && <Fila label="Préstamos a otras cajas">−{fmt(resumen.totalPrestamosSalida)}</Fila>}
             <div className="border-t border-gray-100 pt-1">
               {ciego
@@ -169,8 +186,12 @@ export default function MiCajaTab({ onCambio }) {
           onClose={() => setMovGrupo(null)} onRegistrado={() => { setMovGrupo(null); despuesDeCambio(); }} />
       )}
       {cerrando && resumen && (
-        <CerrarCorteModal corte={corte} resumen={resumen} onClose={() => setCerrando(false)}
-          onCerrado={(cerrado) => { setCerrando(false); setRecienCerrado(cerrado); despuesDeCambio(); }} />
+        <CerrarCorteModal corte={corte} resumen={resumen} finDeDia={cerrando === 'finDia'} onClose={() => setCerrando(null)}
+          onCerrado={(cerrado) => {
+            setRecienCerrado({ ...cerrado, finDia: cerrando === 'finDia' });
+            setCerrando(null);
+            despuesDeCambio();
+          }} />
       )}
     </div>
   );

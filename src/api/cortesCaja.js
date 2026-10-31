@@ -10,6 +10,11 @@ export const getCorteCajaResumen = (id) => api.get(`/cortes-caja/${id}/resumen`)
 export const abrirCorteCaja = (data) => api.post('/cortes-caja/abrir', data);
 // { montoContado, notas?, confirmacionDiferenciaGrande? } -- cierre con arqueo
 export const cerrarCorteCaja = (id, data) => api.post(`/cortes-caja/${id}/cerrar`, data);
+// Igual que cerrar, pero ademas manda el reporte del dia de la caja y la bloquea hasta manana
+export const finDeDiaCorte = (id, data) => api.post(`/cortes-caja/${id}/fin-de-dia`, data);
+// { resolucion: FALTANTE|SOBRANTE|ERROR_CONTEO, nota, responsableId? } -- solo administradores
+export const resolverArqueo = (id, data) => api.post(`/cortes-caja/${id}/resolver-arqueo`, data);
+export const contarArqueosSinResolver = () => api.get('/cortes-caja/arqueos/sin-resolver');
 // { metodoConteo, montoContado?, reportadoPorId?, evidenciaUrl?, motivo } -- solo administradores
 export const forzarCierreCorte = (id, data) => api.post(`/cortes-caja/${id}/forzar-cierre`, data);
 export const listMovimientosCorte = (id) => api.get(`/cortes-caja/${id}/movimientos`);

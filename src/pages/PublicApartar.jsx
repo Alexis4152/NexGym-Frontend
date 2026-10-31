@@ -5,6 +5,7 @@ import { applyBrandColor } from '../utils/theme';
 import { describirPlan, planLleno } from '../utils/planes';
 import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
+import PublicFooter from '../components/PublicFooter.jsx';
 
 // Tienda publica de apartados (/tienda/:slug) -- la unica pantalla que un cliente visita SIN
 // cuenta. Homologada con la vitrina de DemoPV: tres vistas internas (catalogo a todo lo
@@ -178,6 +179,10 @@ export default function PublicApartar() {
   const [enviandoPlan, setEnviandoPlan] = useState(false);
   const [errorPlan, setErrorPlan] = useState('');
   const [exitoPlan, setExitoPlan] = useState(null);
+  // Si ya tiene otra membresia activa o apartada, el backend pide aceptar el aviso de horarios
+  // (error de campo aceptaAvisoCruce): se muestra el aviso con su casilla y se reenvia.
+  const [avisoCruce, setAvisoCruce] = useState(null);
+  const [aceptaAvisoCruce, setAceptaAvisoCruce] = useState(false);
 
   // Evita que el guardado en localStorage pise el carrito guardado con uno vacio antes de
   // que la restauracion (que espera a que cargue el catalogo) termine.
@@ -451,6 +456,8 @@ export default function PublicApartar() {
     setPlanCliente(emptyPlanCliente);
     setTarjeta(emptyTarjeta);
     setErrorPlan('');
+    setAvisoCruce(null);
+    setAceptaAvisoCruce(false);
   }
 
   async function confirmarApartadoPlan(e) {
@@ -472,6 +479,10 @@ export default function PublicApartar() {
       setErrorPlan('Completa los datos de la tarjeta');
       return;
     }
+    if (avisoCruce && !aceptaAvisoCruce) {
+      setErrorPlan('Lee el aviso sobre tus horarios y marca la casilla para continuar');
+      return;
+    }
     // Confirmacion explicita antes de cobrar el anticipo: nombra la membresia y el monto.
     const anticipo = fmt(Number(modalPlan.precio) * PORCENTAJE_ANTICIPO_PLAN);
     const ok = await confirmDialog(
@@ -488,11 +499,18 @@ export default function PublicApartar() {
         clienteTelefono: planCliente.telefono,
         clienteEmail: planCliente.email.trim(),
         notas: planCliente.notas || null,
+        aceptaAvisoCruce: avisoCruce ? aceptaAvisoCruce : null,
       });
       setExitoPlan(data.data);
       setModalPlan(null);
     } catch (err) {
       const datos = err.response?.data?.data;
+      if (datos && typeof datos === 'object' && datos.aceptaAvisoCruce) {
+        setAvisoCruce(datos.aceptaAvisoCruce);
+        setAceptaAvisoCruce(false);
+        setErrorPlan('Lee el aviso sobre tus horarios y marca la casilla para continuar');
+        return;
+      }
       const primerError = datos && typeof datos === 'object' && !Array.isArray(datos) ? Object.values(datos)[0] : null;
       setErrorPlan(primerError || err.response?.data?.message || 'No se pudo procesar tu apartado, intenta de nuevo');
     } finally {
@@ -652,26 +670,26 @@ export default function PublicApartar() {
                   <form onSubmit={enviarSolicitud} className="space-y-3" noValidate>
                     <div>
                       <label className="text-xs font-medium text-gray-600">Tu nombre <span className={mostrarError('clienteNombre', clienteNombre) ? 'text-red-600' : ''}>*</span></label>
-                      <input className="input" value={clienteNombre} onChange={(e) => setClienteNombre(e.target.value)}
+                      <input maxLength={150} className="input" value={clienteNombre} onChange={(e) => setClienteNombre(e.target.value)}
                         onBlur={() => setTocados((t) => ({ ...t, clienteNombre: true }))} />
                       {mostrarError('clienteNombre', clienteNombre) && <p className="text-red-600 text-xs mt-1">{erroresCampo.clienteNombre}</p>}
                     </div>
                     <div>
                       <label className="text-xs font-medium text-gray-600">Teléfono <span className={mostrarError('clienteTelefono', clienteTelefono) ? 'text-red-600' : ''}>*</span></label>
-                      <input className="input" inputMode="numeric" placeholder="10 dígitos, para avisarte" value={clienteTelefono}
+                      <input maxLength={10} className="input" inputMode="numeric" placeholder="10 dígitos, para avisarte" value={clienteTelefono}
                         onChange={(e) => setClienteTelefono(soloDigitos(e.target.value, DIGITOS_TELEFONO))}
                         onBlur={() => setTocados((t) => ({ ...t, clienteTelefono: true }))} />
                       {mostrarError('clienteTelefono', clienteTelefono) && <p className="text-red-600 text-xs mt-1">{erroresCampo.clienteTelefono}</p>}
                     </div>
                     <div>
                       <label className="text-xs font-medium text-gray-600">Correo (opcional)</label>
-                      <input className="input" type="text" value={clienteEmail} onChange={(e) => setClienteEmail(e.target.value)} />
+                      <input maxLength={150} className="input" type="text" value={clienteEmail} onChange={(e) => setClienteEmail(e.target.value)} />
                       <p className="text-xs text-gray-400 mt-1">Ej. tucorreo@gmail.com, tucorreo@outlook.com</p>
                       {erroresCampo.clienteEmail && <p className="text-red-600 text-xs mt-1">{erroresCampo.clienteEmail}</p>}
                     </div>
                     <div>
                       <label className="text-xs font-medium text-gray-600">Notas (opcional)</label>
-                      <textarea className="input" rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
+                      <textarea maxLength={500} className="input" rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
                       {erroresCampo.notas && <p className="text-red-600 text-xs mt-1">{erroresCampo.notas}</p>}
                     </div>
                     {error && <p className="text-red-600 text-sm">{error}</p>}
@@ -695,12 +713,12 @@ export default function PublicApartar() {
                 <form onSubmit={consultar} className="space-y-3">
                   <div>
                     <label className="text-xs font-medium text-gray-600">Folio *</label>
-                    <input className="input" inputMode="numeric" placeholder="Ej. 123" value={consultaFolio}
+                    <input maxLength={18} className="input" inputMode="numeric" placeholder="Ej. 123" value={consultaFolio}
                       onChange={(e) => setConsultaFolio(soloDigitos(e.target.value, 10))} />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-gray-600">Teléfono *</label>
-                    <input className="input" inputMode="numeric" placeholder="Con el que lo registraste" value={consultaTelefono}
+                    <input maxLength={10} className="input" inputMode="numeric" placeholder="Con el que lo registraste" value={consultaTelefono}
                       onChange={(e) => setConsultaTelefono(soloDigitos(e.target.value, DIGITOS_TELEFONO))} />
                   </div>
                   {errorConsulta && <p className="text-red-600 text-sm">{errorConsulta}</p>}
@@ -720,7 +738,7 @@ export default function PublicApartar() {
                 <form onSubmit={buscarPorTelefono} className="space-y-3">
                   <div>
                     <label className="text-xs font-medium text-gray-600">Teléfono *</label>
-                    <input className="input" inputMode="numeric" placeholder="Con el que apartaste" value={busquedaTel}
+                    <input maxLength={10} className="input" inputMode="numeric" placeholder="Con el que apartaste" value={busquedaTel}
                       onChange={(e) => setBusquedaTel(soloDigitos(e.target.value, DIGITOS_TELEFONO))} />
                   </div>
                   {errorBusquedaTel && <p className="text-red-600 text-sm">{errorBusquedaTel}</p>}
@@ -1070,16 +1088,16 @@ export default function PublicApartar() {
             </p>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Nombre completo *</label>
-              <input className="input" value={planCliente.nombre} onChange={(e) => setPlanCliente((p) => ({ ...p, nombre: e.target.value }))} />
+              <input maxLength={150} className="input" value={planCliente.nombre} onChange={(e) => setPlanCliente((p) => ({ ...p, nombre: e.target.value }))} />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Teléfono *</label>
-              <input className="input" inputMode="numeric" placeholder="10 dígitos" value={planCliente.telefono}
+              <input maxLength={10} className="input" inputMode="numeric" placeholder="10 dígitos" value={planCliente.telefono}
                 onChange={(e) => setPlanCliente((p) => ({ ...p, telefono: soloDigitos(e.target.value, DIGITOS_TELEFONO) }))} />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Correo *</label>
-              <input className="input" type="email" value={planCliente.email} onChange={(e) => setPlanCliente((p) => ({ ...p, email: e.target.value }))} />
+              <input maxLength={150} className="input" type="email" value={planCliente.email} onChange={(e) => setPlanCliente((p) => ({ ...p, email: e.target.value }))} />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Notas (opcional)</label>
@@ -1111,13 +1129,23 @@ export default function PublicApartar() {
               <input className="input" value={tarjeta.nombre} onChange={(e) => setTarjeta((t) => ({ ...t, nombre: e.target.value }))} />
             </div>
 
+            {avisoCruce && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-2">
+                <p className="text-xs text-amber-900">⚠️ {avisoCruce}</p>
+                <label className="flex items-start gap-2 text-xs text-amber-900 cursor-pointer">
+                  <input type="checkbox" className="mt-0.5" checked={aceptaAvisoCruce} onChange={(e) => setAceptaAvisoCruce(e.target.checked)} />
+                  Entendido: validaré en recepción que los horarios de mis clases no se crucen o que sean en otra instalación.
+                </label>
+              </div>
+            )}
             {errorPlan && <p className="text-xs text-red-600">{errorPlan}</p>}
-            <button className="btn-primary w-full mt-2" disabled={enviandoPlan}>
+            <button className="btn-primary w-full mt-2" disabled={enviandoPlan || (avisoCruce && !aceptaAvisoCruce)}>
               {enviandoPlan ? 'Procesando pago...' : `Pagar ${fmt(Number(modalPlan.precio) * PORCENTAJE_ANTICIPO_PLAN)} y apartar`}
             </button>
           </form>
         </Modal>
       )}
+      <PublicFooter centroNombre={centro.nombre} />
     </div>
   );
 }

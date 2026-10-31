@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import * as cortesCajaApi from '../../api/cortesCaja';
 import * as sucursalesApi from '../../api/sucursales';
+import * as cajasApi from '../../api/cajasRegistradoras';
 import { useAuth } from '../../context/AuthContext.jsx';
 import Modal from '../../components/Modal.jsx';
 import Pagination from '../../components/Pagination.jsx';
-import { fmt, fmtFecha, Fila, ListaMovimientos, EstadoBadge, Diferencia, METODO_CONTEO_LABEL } from './comun.jsx';
+import {
+  fmt, fmtFecha, Fila, ListaMovimientos, EstadoBadge, Diferencia, METODO_CONTEO_LABEL, RESOLUCION_ENTREGA, RESOLUCION_ARQUEO,
+} from './comun.jsx';
+import { ResolverArqueoModal } from './resoluciones.jsx';
 
 const ESTADO_COLOR = { ABIERTO: 'bg-emerald-100 text-emerald-700', CERRADO: 'bg-gray-100 text-gray-600' };
 const emptyFiltros = { desde: '', hasta: '', estado: '', usuarioId: '', sucursalId: '' };
@@ -17,27 +21,39 @@ function cerradoPorLabel(c) {
 
 // Pestaña "Historial": cortes con filtros (Dueño/SUPER_ADMIN filtra libre; Encargado ve los de
 // su sucursal; el resto, los propios) y detalle con entrega, arqueo, membresias y movimientos.
-export default function HistorialTab() {
-  const { isSupervisor, isSuperAdmin } = useAuth();
+// Los administradores resuelven aqui las diferencias de arqueo ("Resolver").
+export default function HistorialTab({ onCambio }) {
+  const { isSupervisor, isSuperAdmin, isEncargadoOSuperior } = useAuth();
   const puedeFiltrar = isSupervisor || isSuperAdmin;
+  const esAdmin = isSuperAdmin || isEncargadoOSuperior;
   const [historial, setHistorial] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
   const [filtros, setFiltros] = useState(emptyFiltros);
   const [cajeros, setCajeros] = useState([]);
   const [sucursales, setSucursales] = useState([]);
+  const [personas, setPersonas] = useState([]);
   const [detalle, setDetalle] = useState(null);
+  const [resolver, setResolver] = useState(null);
   const hayFiltros = Object.values(filtros).some(Boolean);
 
   useEffect(() => {
+    if (esAdmin) cajasApi.listPersonasCaja().then(({ data }) => setPersonas(data.data)).catch(() => {});
     if (!puedeFiltrar) return;
     cortesCajaApi.listCajeros().then(({ data }) => setCajeros(data.data));
     sucursalesApi.listSucursalesActivas().then(({ data }) => setSucursales(data.data)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
+  useEffect(() => { cargar(); }, [page, filtros]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function cargar() {
     cortesCajaApi.listCortesCaja(filtros, page, 20).then(({ data }) => setHistorial(data.data));
-  }, [page, filtros]);
+  }
+
+  async function abrirResolver(c) {
+    const { data } = await cortesCajaApi.getCorteCaja(c.id);
+    setResolver(data.data);
+  }
 
   function actualizarFiltro(campo, valor) {
     setPage(0);
@@ -115,7 +131,14 @@ export default function HistorialTab() {
                 <td className="text-gray-600">{fmtFecha(c.cerradoEn)}<span className="block text-[11px] text-gray-400">{cerradoPorLabel(c)}</span></td>
                 <td className="text-gray-600">{fmt(c.montoFinal)}</td>
                 <td className="text-gray-600">{fmt(c.montoContado)}</td>
-                <td>{c.estadoArqueo ? <EstadoBadge estado={c.estadoArqueo} /> : <span className="text-gray-300">—</span>}</td>
+                <td>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {c.estadoArqueo ? <EstadoBadge estado={c.estadoArqueo} /> : <span className="text-gray-300">—</span>}
+                    {esAdmin && c.estadoArqueo === 'DIFERENCIA' && (
+                      <button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => abrirResolver(c)}>Resolver</button>
+                    )}
+                  </div>
+                </td>
                 <td><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[c.estado]}>{c.estado}</span></td>
                 <td className="text-right"><button className="text-brand-600 hover:underline" onClick={() => verDetalle(c)}>Ver</button></td>
               </tr>
@@ -144,6 +167,13 @@ export default function HistorialTab() {
               {detalle.estadoEntrega && <Fila label="Resultado"><EstadoBadge estado={detalle.estadoEntrega} /></Fila>}
               {detalle.diferenciaEntrega != null && Number(detalle.diferenciaEntrega) !== 0 && <Fila label="Diferencia"><Diferencia valor={detalle.diferenciaEntrega} /></Fila>}
               {detalle.notaRecepcion && <p className="italic text-gray-500">“{detalle.notaRecepcion}”</p>}
+              {detalle.resolucionEntrega && (
+                <p className="text-xs text-gray-500">
+                  Resuelta como {(detalle.resolucionEntrega === 'FALTANTE' && Number(detalle.diferenciaEntrega) > 0
+                    ? 'sobrante confirmado' : RESOLUCION_ENTREGA[detalle.resolucionEntrega]).toLowerCase()} por {detalle.entregaResueltaPorNombre} ({fmtFecha(detalle.entregaResueltaEn)})
+                  {detalle.notaResolucionEntrega ? ` · «${detalle.notaResolucionEntrega}»` : ''}
+                </p>
+              )}
               {detalle.recibidos?.length > 0 && (
                 <div><p className="text-xs font-medium text-gray-600">Movimientos con la caja cerrada que recibió:</p><ListaMovimientos movimientos={detalle.recibidos} /></div>
               )}
@@ -158,6 +188,12 @@ export default function HistorialTab() {
                   {detalle.metodoConteo && <Fila label="Conteo">{METODO_CONTEO_LABEL[detalle.metodoConteo]}{detalle.contadoPorNombre ? ` · ${detalle.contadoPorNombre}` : ''}</Fila>}
                   {detalle.evidenciaConteoUrl && <Fila label="Evidencia"><a href={detalle.evidenciaConteoUrl} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">ver</a></Fila>}
                   <Fila label="Dejó en la caja" fuerte>{fmt(detalle.montoEntregado)}</Fila>
+                  {detalle.resolucionArqueo && (
+                    <p className="text-xs text-gray-500">
+                      Resuelta como {RESOLUCION_ARQUEO[detalle.resolucionArqueo].toLowerCase()} por {detalle.arqueoResueltoPorNombre} ({fmtFecha(detalle.arqueoResueltoEn)})
+                      {detalle.notaResolucionArqueo ? ` · «${detalle.notaResolucionArqueo}»` : ''}
+                    </p>
+                  )}
                 </>
               )}
               {detalle.notas && <p className="italic text-gray-500 pt-2">{detalle.notas}</p>}
@@ -181,6 +217,10 @@ export default function HistorialTab() {
             </div>
           </div>
         </Modal>
+      )}
+      {resolver && (
+        <ResolverArqueoModal corte={resolver} personas={personas} onClose={() => setResolver(null)}
+          onResuelto={() => { setResolver(null); cargar(); onCambio?.(); }} />
       )}
     </div>
   );

@@ -211,7 +211,7 @@ function NuevaSolicitudModal({ notify, confirmDialog, onClose, onCreada }) {
         </label>
         {representante && (
           <div>
-            <input className="input" placeholder="Nombre de la persona a la que representas" value={representadoNombre}
+            <input maxLength={150} className="input" placeholder="Nombre de la persona a la que representas" value={representadoNombre}
               onChange={(e) => setRepresentadoNombre(e.target.value)} />
             {errores.representadoNombre && <p className="text-red-600 text-xs mt-1">{errores.representadoNombre}</p>}
           </div>
@@ -220,7 +220,7 @@ function NuevaSolicitudModal({ notify, confirmDialog, onClose, onCreada }) {
         {pidePassword && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Confirma tu contraseña</label>
-            <input className="input" type="password" autoComplete="current-password" value={password}
+            <input maxLength={100} className="input" type="password" autoComplete="current-password" value={password}
               onChange={(e) => setPassword(e.target.value)} />
             <p className="text-xs text-gray-400 mt-1">Este tipo de solicitud expone o altera datos sensibles; confirmamos que de verdad eres tú.</p>
             {errores.password && <p className="text-red-600 text-xs mt-1">{errores.password}</p>}

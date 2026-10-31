@@ -3,12 +3,12 @@ import { useState } from 'react';
 /** Input de contrasena con icono de ojo para mostrar/ocultar lo que se esta escribiendo
  * (login, restablecer y cambio obligatorio de contrasena). className va en el contenedor
  * (para margenes tipo mb-4), el input en si ya trae la clase "input" fija. */
-export default function PasswordInput({ className = '', ...props }) {
+export default function PasswordInput({ className = '', inputClassName = '', ...props }) {
   const [visible, setVisible] = useState(false);
 
   return (
     <div className={'relative ' + className}>
-      <input type={visible ? 'text' : 'password'} className="input pr-10" {...props} />
+      <input type={visible ? 'text' : 'password'} className={'input pr-10 ' + inputClassName} maxLength={100} {...props} />
       <button
         type="button"
         tabIndex={-1}

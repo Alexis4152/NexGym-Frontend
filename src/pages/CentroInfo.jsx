@@ -10,7 +10,8 @@ import DomicilioForm, { domicilioDesde, validarDomicilio, erroresDomicilioDelSer
 const conDomicilio = (c) => ({ ...c, domicilio: domicilioDesde(c.domicilio), direccionAnterior: !c.domicilio && c.direccion ? c.direccion : '' });
 
 export default function CentroInfo() {
-  const { user, actingCentroId } = useAuth();
+  const { user, actingCentroId, hasPermiso } = useAuth();
+  const puedeConfigurarDescuentos = hasPermiso('DESCUENTOS_CONFIGURAR');
   const [form, setForm] = useState(null);
   const [subiendoLogo, setSubiendoLogo] = useState(false);
   const [domicilioErrors, setDomicilioErrors] = useState({});
@@ -72,16 +73,16 @@ export default function CentroInfo() {
       <form onSubmit={handleSubmit} className="card max-w-xl space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-          <input className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+          <input maxLength={150} className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Telefono</label>
-            <input className="input" value={form.telefono || ''} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
+            <input  className="input" value={form.telefono || ''} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Correo de contacto</label>
-            <input className="input" value={form.emailContacto || ''} onChange={(e) => setForm({ ...form, emailContacto: e.target.value })} />
+            <input  className="input" value={form.emailContacto || ''} onChange={(e) => setForm({ ...form, emailContacto: e.target.value })} />
           </div>
         </div>
         <div id="domicilio-centro">
@@ -124,7 +125,7 @@ export default function CentroInfo() {
         </label>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Enlace publico (slug)</label>
-          <input className="input" value={form.slugPublico || ''} onChange={(e) => setForm({ ...form, slugPublico: e.target.value })} placeholder="mi-gimnasio" />
+          <input  className="input" value={form.slugPublico || ''} onChange={(e) => setForm({ ...form, slugPublico: e.target.value })} placeholder="mi-gimnasio" />
           {form.apartadosActivo && (
             <p className="text-xs text-gray-400 mt-1">{window.location.origin}/tienda/{form.slugPublico || '...'}</p>
           )}
@@ -132,24 +133,25 @@ export default function CentroInfo() {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Horas para recoger (por defecto)</label>
-            <input type="number" min="1" className="input" value={form.horasApartadoDefault ?? 24}
+            <input max="2147483647" type="number" min="1" className="input" value={form.horasApartadoDefault ?? 24}
               onChange={(e) => setForm({ ...form, horasApartadoDefault: Number(e.target.value) })} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Descuento maximo por monto ($, opcional)</label>
-            <input type="number" step="0.01" className="input" value={form.montoMaximoDescuentoApartado ?? ''}
+            <input min="0" max="99999999.99" type="number" step="0.01" className="input" disabled={!puedeConfigurarDescuentos} value={form.montoMaximoDescuentoApartado ?? ''}
               onChange={(e) => setForm({ ...form, montoMaximoDescuentoApartado: e.target.value === '' ? null : Number(e.target.value) })} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Descuento maximo por % (opcional)</label>
-            <input type="number" step="0.01" className="input" value={form.porcentajeMaximoDescuentoApartado ?? ''}
+            <input min="0" max="100" type="number" step="0.01" className="input" disabled={!puedeConfigurarDescuentos} value={form.porcentajeMaximoDescuentoApartado ?? ''}
               onChange={(e) => setForm({ ...form, porcentajeMaximoDescuentoApartado: e.target.value === '' ? null : Number(e.target.value) })} />
           </div>
         </div>
         <p className="text-xs text-gray-400 -mt-2">
           Si ambos quedan vacios, no se podran aplicar descuentos al confirmar un apartado.
+          {!puedeConfigurarDescuentos && ' Solo el dueño, o a quien el le de permiso, puede cambiarlos.'}
         </p>
 
         <hr className="border-gray-100" />
@@ -177,14 +179,14 @@ export default function CentroInfo() {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Avisar vencimiento (dias antes)</label>
-            <input className="input" value={form.notificacionesDiasAntesVencimiento || ''}
+            <input  className="input" value={form.notificacionesDiasAntesVencimiento || ''}
               onChange={(e) => setForm({ ...form, notificacionesDiasAntesVencimiento: e.target.value })}
               placeholder="7,3,1,0" />
             <p className="text-xs text-gray-400 mt-1">Lista separada por comas. 0 = el mismo dia.</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Recordatorio de clase (horas antes)</label>
-            <input type="number" min="0" className="input" value={form.notificacionesHorasAntesClase ?? ''}
+            <input max="2147483647" type="number" min="0" className="input" value={form.notificacionesHorasAntesClase ?? ''}
               onChange={(e) => setForm({ ...form, notificacionesHorasAntesClase: e.target.value === '' ? null : Number(e.target.value) })} />
             <p className="text-xs text-gray-400 mt-1">Vacio o 0 desactiva el recordatorio.</p>
           </div>

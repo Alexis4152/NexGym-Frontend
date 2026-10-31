@@ -43,6 +43,10 @@ import ArcoSolicitud from './pages/ArcoSolicitud.jsx';
 import ArcoSeguimiento from './pages/ArcoSeguimiento.jsx';
 import MisSolicitudesArco from './pages/MisSolicitudesArco.jsx';
 import SolicitudesArco from './pages/SolicitudesArco.jsx';
+import AvisoPrivacidad from './pages/AvisoPrivacidad.jsx';
+import TerminosCondiciones from './pages/TerminosCondiciones.jsx';
+import Privacidad from './pages/Privacidad.jsx';
+import AceptarTerminos from './pages/AceptarTerminos.jsx';
 
 export default function App() {
   return (
@@ -55,6 +59,13 @@ export default function App() {
       {/* Derechos ARCO: de la plataforma, sin centro ni sesion (el link del correo es la credencial) */}
       <Route path="/arco" element={<ArcoSolicitud />} />
       <Route path="/arco/seguimiento/:token" element={<ArcoSeguimiento />} />
+      {/* "Eliminar mis datos" es la misma solicitud ARCO, ya con Cancelación elegida
+          (key: que no reuse el estado del formulario de /arco al cambiar de una a otra) */}
+      <Route path="/eliminar-cuenta" element={<ArcoSolicitud key="eliminar" tipoInicial="CANCELACION" />} />
+      {/* Legales de la plataforma */}
+      <Route path="/privacidad" element={<Privacidad />} />
+      <Route path="/aviso-de-privacidad" element={<AvisoPrivacidad />} />
+      <Route path="/terminos" element={<TerminosCondiciones />} />
 
       {/* Autenticadas, sin sidebar */}
       <Route
@@ -62,6 +73,14 @@ export default function App() {
         element={
           <PrivateRoute>
             <ChangePasswordRequired />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/aceptar-terminos"
+        element={
+          <PrivateRoute>
+            <AceptarTerminos />
           </PrivateRoute>
         }
       />

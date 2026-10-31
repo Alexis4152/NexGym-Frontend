@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import { planLleno, textoCupo } from '../utils/planes.js';
 import { confirmarGuardado } from '../utils/confirmaciones.js';
+import CamposTopeDescuento from '../components/CamposTopeDescuento.jsx';
+import { textoTope, tieneTope } from '../utils/descuentos.js';
 
 const TIPOS_PLAN = [
   { value: 'PERIODO', label: 'Por periodo (semanal, mensual, anual...)' },
@@ -23,7 +25,7 @@ const UNIDADES = [
 const emptyPlanForm = {
   nombre: '', tipoPlan: 'PERIODO', duracionCantidad: '1', duracionUnidad: 'MES', numeroClasesIncluidas: '',
   precio: '', accesoCompleto: false, maxDisciplinasSeleccionables: '1', permiteAbonos: false, montoMinimoAbono: '',
-  limiteAlumnos: '', disciplinaIds: [],
+  limiteAlumnos: '', disciplinaIds: [], descuentoMaximoMonto: '', descuentoMaximoPorcentaje: '',
 };
 
 export default function Planes() {
@@ -68,6 +70,7 @@ export default function Planes() {
       numeroClasesIncluidas: p.numeroClasesIncluidas ?? '', precio: p.precio, accesoCompleto: p.accesoCompleto,
       maxDisciplinasSeleccionables: p.maxDisciplinasSeleccionables ?? '1', permiteAbonos: p.permiteAbonos,
       montoMinimoAbono: p.montoMinimoAbono ?? '', limiteAlumnos: p.limiteAlumnos ?? '', disciplinaIds: p.disciplinaIds ? [...p.disciplinaIds] : [],
+      descuentoMaximoMonto: p.descuentoMaximoMonto ?? '', descuentoMaximoPorcentaje: p.descuentoMaximoPorcentaje ?? '',
     });
     setModalPlan({ editing: p.id });
   }
@@ -87,6 +90,8 @@ export default function Planes() {
       montoMinimoAbono: planForm.permiteAbonos && planForm.montoMinimoAbono ? Number(planForm.montoMinimoAbono) : null,
       limiteAlumnos: planForm.limiteAlumnos ? Number(planForm.limiteAlumnos) : null,
       disciplinaIds: planForm.accesoCompleto ? [] : planForm.disciplinaIds,
+      descuentoMaximoMonto: planForm.descuentoMaximoMonto === '' ? null : Number(planForm.descuentoMaximoMonto),
+      descuentoMaximoPorcentaje: planForm.descuentoMaximoPorcentaje === '' ? null : Number(planForm.descuentoMaximoPorcentaje),
     };
     if (!(await confirmarGuardado(confirmDialog, { editando: !!modalPlan.editing, que: 'el plan', nombre: planForm.nombre }))) return;
     try {
@@ -145,6 +150,9 @@ export default function Planes() {
             </p>
             {p.disciplinaNombres?.length > 0 && <p className="text-xs text-gray-400 mt-1">{p.disciplinaNombres.join(', ')}</p>}
             {p.permiteAbonos && <p className="text-xs text-emerald-600 mt-1">Permite abonos{p.montoMinimoAbono ? ` (min. $${Number(p.montoMinimoAbono).toFixed(2)})` : ''}</p>}
+            {tieneTope(p.descuentoMaximoMonto, p.descuentoMaximoPorcentaje) && (
+              <p className="text-xs text-amber-600 mt-1">Descuento {textoTope(p.descuentoMaximoMonto, p.descuentoMaximoPorcentaje)}</p>
+            )}
             {textoCupo(p) && (
               <p className={'text-xs mt-1 font-medium ' + (planLleno(p) ? 'text-red-500' : 'text-gray-400')}>{textoCupo(p)}</p>
             )}
@@ -158,7 +166,7 @@ export default function Planes() {
           <form onSubmit={handleSubmitPlan} className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-              <input className="input" value={planForm.nombre} onChange={(e) => setPlanForm({ ...planForm, nombre: e.target.value })} />
+              <input maxLength={100} className="input" value={planForm.nombre} onChange={(e) => setPlanForm({ ...planForm, nombre: e.target.value })} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -169,7 +177,7 @@ export default function Planes() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Precio</label>
-                <input className="input" type="number" step="0.01" value={planForm.precio} onChange={(e) => setPlanForm({ ...planForm, precio: e.target.value })} />
+                <input min="0" max="99999999.99" className="input" type="number" step="0.01" value={planForm.precio} onChange={(e) => setPlanForm({ ...planForm, precio: e.target.value })} />
               </div>
             </div>
 
@@ -177,7 +185,7 @@ export default function Planes() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Duracion (cantidad)</label>
-                  <input className="input" type="number" value={planForm.duracionCantidad} onChange={(e) => setPlanForm({ ...planForm, duracionCantidad: e.target.value })} />
+                  <input min="1" max="2147483647" className="input" type="number" value={planForm.duracionCantidad} onChange={(e) => setPlanForm({ ...planForm, duracionCantidad: e.target.value })} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Unidad</label>
@@ -190,14 +198,14 @@ export default function Planes() {
             {(planForm.tipoPlan === 'POR_CLASES' || planForm.tipoPlan === 'PERSONALIZADO') && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Numero de clases incluidas</label>
-                <input className="input" type="number" value={planForm.numeroClasesIncluidas} onChange={(e) => setPlanForm({ ...planForm, numeroClasesIncluidas: e.target.value })} />
+                <input min="1" max="2147483647" className="input" type="number" value={planForm.numeroClasesIncluidas} onChange={(e) => setPlanForm({ ...planForm, numeroClasesIncluidas: e.target.value })} />
               </div>
             )}
             {planForm.tipoPlan === 'POR_CLASES' && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Vigencia adicional (opcional)</label>
-                  <input className="input" type="number" placeholder="Cantidad" value={planForm.duracionCantidad} onChange={(e) => setPlanForm({ ...planForm, duracionCantidad: e.target.value })} />
+                  <input min="1" max="2147483647" className="input" type="number" placeholder="Cantidad" value={planForm.duracionCantidad} onChange={(e) => setPlanForm({ ...planForm, duracionCantidad: e.target.value })} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">&nbsp;</label>
@@ -249,14 +257,16 @@ export default function Planes() {
             {planForm.permiteAbonos && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Pago minimo inicial (opcional)</label>
-                <input className="input" type="number" step="0.01" value={planForm.montoMinimoAbono} onChange={(e) => setPlanForm({ ...planForm, montoMinimoAbono: e.target.value })} />
+                <input min="0" max="99999999.99" className="input" type="number" step="0.01" value={planForm.montoMinimoAbono} onChange={(e) => setPlanForm({ ...planForm, montoMinimoAbono: e.target.value })} />
               </div>
             )}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Limite de alumnos con este plan (opcional)</label>
-              <input className="input" type="number" value={planForm.limiteAlumnos} onChange={(e) => setPlanForm({ ...planForm, limiteAlumnos: e.target.value })} />
+              <input min="1" max="2147483647" className="input" type="number" value={planForm.limiteAlumnos} onChange={(e) => setPlanForm({ ...planForm, limiteAlumnos: e.target.value })} />
             </div>
+            <CamposTopeDescuento monto={planForm.descuentoMaximoMonto} porcentaje={planForm.descuentoMaximoPorcentaje}
+              onChange={({ monto, porcentaje }) => setPlanForm({ ...planForm, descuentoMaximoMonto: monto, descuentoMaximoPorcentaje: porcentaje })} />
             <button className="btn-primary w-full mt-2">{modalPlan.editing ? 'Guardar cambios' : 'Crear plan'}</button>
           </form>
         </Modal>

@@ -168,17 +168,17 @@ export default function Instalaciones() {
             )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-              <input className="input" placeholder="Ej. Alberca A" value={lugarForm.nombre} onChange={(e) => setLugarForm({ ...lugarForm, nombre: e.target.value })} />
+              <input maxLength={150} className="input" placeholder="Ej. Alberca A" value={lugarForm.nombre} onChange={(e) => setLugarForm({ ...lugarForm, nombre: e.target.value })} />
               {lugarErrors.nombre && <p className="text-xs text-red-600 mt-1">{lugarErrors.nombre}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Direccion</label>
-              <input className="input" placeholder="Ej. Av. Reforma 123, Piso 2" value={lugarForm.direccion} onChange={(e) => setLugarForm({ ...lugarForm, direccion: e.target.value })} />
+              <input maxLength={300} className="input" placeholder="Ej. Av. Reforma 123, Piso 2" value={lugarForm.direccion} onChange={(e) => setLugarForm({ ...lugarForm, direccion: e.target.value })} />
               {lugarErrors.direccion && <p className="text-xs text-red-600 mt-1">{lugarErrors.direccion}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Capacidad maxima (opcional)</label>
-              <input type="number" className="input" value={lugarForm.capacidadMaxima} onChange={(e) => setLugarForm({ ...lugarForm, capacidadMaxima: e.target.value })} />
+              <input min="1" max="2147483647" type="number" className="input" value={lugarForm.capacidadMaxima} onChange={(e) => setLugarForm({ ...lugarForm, capacidadMaxima: e.target.value })} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Disciplinas compatibles (vacio = todas)</label>
@@ -193,7 +193,7 @@ export default function Instalaciones() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Notas (opcional)</label>
-              <textarea className="input" rows={2} value={lugarForm.notas} onChange={(e) => setLugarForm({ ...lugarForm, notas: e.target.value })} />
+              <textarea maxLength={300} className="input" rows={2} value={lugarForm.notas} onChange={(e) => setLugarForm({ ...lugarForm, notas: e.target.value })} />
             </div>
             <button className="btn-primary w-full mt-2">{modalLugar.editing ? 'Guardar cambios' : 'Crear instalacion'}</button>
           </form>

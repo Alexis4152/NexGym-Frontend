@@ -249,7 +249,7 @@ export default function Alumnos() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nombre completo</label>
-                <input className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+                <input maxLength={150} className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
                 {errors.nombre && <p className="text-xs text-red-600 mt-1">{errors.nombre}</p>}
               </div>
               <div>
@@ -264,13 +264,13 @@ export default function Alumnos() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Correo</label>
-                <input className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <input maxLength={150} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Contacto de emergencia</label>
-                <input className="input" value={form.contactoEmergenciaNombre} onChange={(e) => setForm({ ...form, contactoEmergenciaNombre: e.target.value })} />
+                <input maxLength={150} className="input" value={form.contactoEmergenciaNombre} onChange={(e) => setForm({ ...form, contactoEmergenciaNombre: e.target.value })} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Telefono de emergencia</label>
@@ -307,7 +307,7 @@ export default function Alumnos() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Observaciones</label>
-              <textarea className="input" rows={2} value={form.observaciones} onChange={(e) => setForm({ ...form, observaciones: e.target.value })} />
+              <textarea maxLength={1000} className="input" rows={2} value={form.observaciones} onChange={(e) => setForm({ ...form, observaciones: e.target.value })} />
             </div>
             <button className="btn-primary w-full mt-2">{modal.editing ? 'Guardar cambios' : 'Registrar alumno'}</button>
           </form>

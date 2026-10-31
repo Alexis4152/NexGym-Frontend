@@ -44,7 +44,7 @@ export default function ResetPassword() {
       <form onSubmit={handleSubmit} className="card w-full max-w-sm">
         <h1 className="text-lg font-bold text-gray-800 mb-4">Restablecer contrasena</h1>
         <label className="block text-sm font-medium text-gray-700 mb-1">Codigo recibido por correo</label>
-        <input className="input mb-4" value={token} onChange={(e) => setToken(e.target.value)} />
+        <input maxLength={255} className="input mb-4" value={token} onChange={(e) => setToken(e.target.value)} />
         <label className="block text-sm font-medium text-gray-700 mb-1">Nueva contrasena</label>
         <PasswordInput
           className="mb-4"

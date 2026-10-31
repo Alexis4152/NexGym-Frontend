@@ -7,10 +7,12 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
+import CamposTopeDescuento from '../components/CamposTopeDescuento.jsx';
 
 const emptyForm = {
   sucursalId: '', categoriaIds: [], nombre: '', tipo: 'EQUIPO', codigoBarras: '', stock: 0, stockMinimo: 0,
   costo: '', precioVenta: '', vendible: false, reservable: false, descuentoApartadoPorcentaje: '',
+  descuentoMaximoMonto: '', descuentoMaximoPorcentaje: '',
   disciplinaIds: [],
 };
 
@@ -112,6 +114,7 @@ export default function Inventario() {
       categoriaIds: a.categoriaIds ? [...a.categoriaIds] : [], nombre: a.nombre, tipo: a.tipo, codigoBarras: a.codigoBarras || '',
       stock: a.stock, stockMinimo: a.stockMinimo, costo: a.costo ?? '', precioVenta: a.precioVenta ?? '',
       vendible: a.vendible, reservable: a.reservable, descuentoApartadoPorcentaje: a.descuentoApartadoPorcentaje ?? '',
+      descuentoMaximoMonto: a.descuentoMaximoMonto ?? '', descuentoMaximoPorcentaje: a.descuentoMaximoPorcentaje ?? '',
       disciplinaIds: a.disciplinaIds || [],
     });
     setModal({ editing: a.id });
@@ -157,6 +160,8 @@ export default function Inventario() {
       costo: form.costo === '' ? null : Number(form.costo),
       precioVenta: form.precioVenta === '' ? null : Number(form.precioVenta),
       descuentoApartadoPorcentaje: form.descuentoApartadoPorcentaje === '' ? null : Number(form.descuentoApartadoPorcentaje),
+      descuentoMaximoMonto: form.descuentoMaximoMonto === '' ? null : Number(form.descuentoMaximoMonto),
+      descuentoMaximoPorcentaje: form.descuentoMaximoPorcentaje === '' ? null : Number(form.descuentoMaximoPorcentaje),
     };
     if (!(await confirmarGuardado(confirmDialog, { editando: !!modal.editing, que: 'el artículo', nombre: form.nombre }))) return;
     try {
@@ -356,7 +361,7 @@ export default function Inventario() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-                <input className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+                <input maxLength={150} className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
@@ -410,35 +415,37 @@ export default function Inventario() {
                   {categorias.length === 0 && <p className="text-xs text-gray-400">Aun no hay categorias.</p>}
                 </div>
                 <div className="flex gap-2">
-                  <input className="input text-xs" placeholder="Nueva categoria" value={nuevaCategoria} onChange={(e) => setNuevaCategoria(e.target.value)} />
+                  <input maxLength={100} className="input text-xs" placeholder="Nueva categoria" value={nuevaCategoria} onChange={(e) => setNuevaCategoria(e.target.value)} />
                   <button type="button" className="btn-secondary text-xs" onClick={handleCrearCategoria}>Agregar</button>
                 </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Codigo de barras</label>
-                <input className="input" value={form.codigoBarras} onChange={(e) => setForm({ ...form, codigoBarras: e.target.value })} />
+                <input maxLength={80} className="input" value={form.codigoBarras} onChange={(e) => setForm({ ...form, codigoBarras: e.target.value })} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Stock inicial</label>
-                <input type="number" className="input" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} disabled={!!modal.editing} />
+                <input min="0" max="2147483647" type="number" className="input" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} disabled={!!modal.editing} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Stock minimo</label>
-                <input type="number" className="input" value={form.stockMinimo} onChange={(e) => setForm({ ...form, stockMinimo: e.target.value })} />
+                <input min="0" max="2147483647" type="number" className="input" value={form.stockMinimo} onChange={(e) => setForm({ ...form, stockMinimo: e.target.value })} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Costo</label>
-                <input type="number" step="0.01" className="input" value={form.costo} onChange={(e) => setForm({ ...form, costo: e.target.value })} />
+                <input min="0" max="99999999.99" type="number" step="0.01" className="input" value={form.costo} onChange={(e) => setForm({ ...form, costo: e.target.value })} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Precio de venta</label>
-                <input type="number" step="0.01" className="input" value={form.precioVenta} onChange={(e) => setForm({ ...form, precioVenta: e.target.value })} />
+                <input min="0" max="99999999.99" type="number" step="0.01" className="input" value={form.precioVenta} onChange={(e) => setForm({ ...form, precioVenta: e.target.value })} />
               </div>
             </div>
+            <CamposTopeDescuento porPieza monto={form.descuentoMaximoMonto} porcentaje={form.descuentoMaximoPorcentaje}
+              onChange={({ monto, porcentaje }) => setForm({ ...form, descuentoMaximoMonto: monto, descuentoMaximoPorcentaje: porcentaje })} />
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input type="checkbox" checked={form.vendible} onChange={(e) => setForm({ ...form, vendible: e.target.checked })} />
               Mostrar en la tienda / catalogo publico
@@ -451,6 +458,7 @@ export default function Inventario() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Descuento publico por apartado (%, opcional)</label>
                 <input type="number" step="0.01" min="0" max="100" className="input" value={form.descuentoApartadoPorcentaje}
+                  disabled={!hasPermiso('DESCUENTOS_CONFIGURAR')} title="Debe caber en el descuento maximo del articulo"
                   onChange={(e) => setForm({ ...form, descuentoApartadoPorcentaje: e.target.value })} />
               </div>
             )}
@@ -476,11 +484,11 @@ export default function Inventario() {
             <p className="text-sm text-gray-500">Stock actual: <strong>{modalAjuste.stock}</strong></p>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Cantidad (usa negativo para restar)</label>
-              <input type="number" className="input" value={ajusteDelta} onChange={(e) => setAjusteDelta(e.target.value)} />
+              <input min="-2147483648" max="2147483647" type="number" className="input" value={ajusteDelta} onChange={(e) => setAjusteDelta(e.target.value)} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Razon</label>
-              <input className="input" value={ajusteRazon} onChange={(e) => setAjusteRazon(e.target.value)} placeholder="Compra, perdida, prestamo..." />
+              <input maxLength={300} className="input" value={ajusteRazon} onChange={(e) => setAjusteRazon(e.target.value)} placeholder="Compra, perdida, prestamo..." />
             </div>
             <p className="text-sm text-gray-600">Nuevo stock: <strong>{modalAjuste.stock + Number(ajusteDelta || 0)}</strong></p>
             <button className="btn-primary w-full">Aplicar ajuste</button>

@@ -147,9 +147,9 @@ export default function Compras() {
                       <option value="">(Nuevo articulo)</option>
                       {articulos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
                     </select>
-                    <input className="input col-span-4" placeholder="Descripcion" value={it.descripcion} onChange={(e) => updateItem(i, { descripcion: e.target.value })} />
-                    <input className="input col-span-2" type="number" min="1" value={it.cantidad} onChange={(e) => updateItem(i, { cantidad: e.target.value })} />
-                    <input className="input col-span-2" type="number" step="0.01" placeholder="Costo" value={it.costoUnitario} onChange={(e) => updateItem(i, { costoUnitario: e.target.value })} />
+                    <input maxLength={200} className="input col-span-4" placeholder="Descripcion" value={it.descripcion} onChange={(e) => updateItem(i, { descripcion: e.target.value })} />
+                    <input max="2147483647" className="input col-span-2" type="number" min="1" value={it.cantidad} onChange={(e) => updateItem(i, { cantidad: e.target.value })} />
+                    <input min="0" max="99999999.99" className="input col-span-2" type="number" step="0.01" placeholder="Costo" value={it.costoUnitario} onChange={(e) => updateItem(i, { costoUnitario: e.target.value })} />
                     {items.length > 1 && (
                       <button type="button" className="col-span-12 text-xs text-red-600 text-left" onClick={() => removeItem(i)}>Quitar</button>
                     )}

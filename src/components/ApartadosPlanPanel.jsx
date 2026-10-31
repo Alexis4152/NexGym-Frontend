@@ -195,7 +195,7 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
             </p>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Motivo (opcional)</label>
-              <textarea className="input" rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              <textarea maxLength={500} className="input" rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
             </div>
             <button className="btn-danger w-full mt-2">Cancelar apartado</button>
           </form>

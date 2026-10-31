@@ -26,6 +26,9 @@ export default function Usuarios() {
   const [errors, setErrors] = useState({});
   const { notify, confirmDialog } = useNotify();
   const { user, isSuperAdmin, actingSucursalId } = useAuth();
+  // Los permisos de descuentos solo los da o quita el Dueño (Permiso#otorgaSoloElDueno).
+  const esDueno = isSuperAdmin || user?.nivel === 'SUPERVISOR';
+  const [modalDescuentos, setModalDescuentos] = useState(null); // { usuario, configurar, aplicar }
 
   const rangoActor = isSuperAdmin ? -1 : rangoDe(user?.nivel);
   // El rol global SUPER_ADMIN (centro nulo) nunca es asignable desde aqui, aunque el
@@ -118,6 +121,28 @@ export default function Usuarios() {
     }
   }
 
+  function openDescuentos(u) {
+    setModalDescuentos({
+      usuario: u,
+      configurar: !!u.permisos?.includes('DESCUENTOS_CONFIGURAR'),
+      aplicar: !!u.permisos?.includes('DESCUENTOS_APLICAR'),
+    });
+  }
+
+  async function handleGuardarDescuentos(e) {
+    e.preventDefault();
+    const { usuario, configurar, aplicar } = modalDescuentos;
+    if (!(await confirmarGuardado(confirmDialog, { editando: true, que: 'los permisos de descuentos de', nombre: usuario.nombre }))) return;
+    try {
+      await usuariosApi.updatePermisosDescuento(usuario.id, configurar, aplicar);
+      notify('Permisos de descuentos actualizados', 'success');
+      setModalDescuentos(null);
+      load();
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudieron guardar los permisos', 'error');
+    }
+  }
+
   async function handleDeactivate(u) {
     const ok = await confirmDialog(`Desactivar a ${u.nombre}?`, { danger: true });
     if (!ok) return;
@@ -175,6 +200,9 @@ export default function Usuarios() {
                     {puedeGestionarla ? (
                       <>
                         <button className="text-brand-600 hover:underline" onClick={() => openEdit(u)}>Editar</button>
+                        {esDueno && u.activo && (
+                          <button className="text-amber-600 hover:underline" onClick={() => openDescuentos(u)}>Descuentos</button>
+                        )}
                         {u.activo && <button className="text-red-600 hover:underline" onClick={() => handleDeactivate(u)}>Desactivar</button>}
                       </>
                     ) : (
@@ -202,12 +230,12 @@ export default function Usuarios() {
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-              <input className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+              <input maxLength={150} className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
               {errors.nombre && <p className="text-xs text-red-600 mt-1">{errors.nombre}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Correo</label>
-              <input className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} disabled={!!modal.editing} />
+              <input maxLength={150} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} disabled={!!modal.editing} />
               {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email}</p>}
             </div>
             <div>
@@ -267,6 +295,33 @@ export default function Usuarios() {
               <p className="text-xs text-gray-400">Se generara una contrasena temporal y se enviara por correo.</p>
             )}
             <button className="btn-primary w-full mt-2">{modal.editing ? 'Guardar cambios' : 'Crear usuario'}</button>
+          </form>
+        </Modal>
+      )}
+
+      {modalDescuentos && (
+        <Modal title={`Descuentos de ${modalDescuentos.usuario.nombre}`} onClose={() => setModalDescuentos(null)}>
+          <form onSubmit={handleGuardarDescuentos} className="space-y-3">
+            <p className="text-sm text-gray-600">
+              Solo para esta persona, sin cambiar su rol ({modalDescuentos.usuario.rolNombre}). Para darselo a todo un rol, usa Roles y permisos.
+            </p>
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" className="mt-1" checked={modalDescuentos.aplicar}
+                onChange={(e) => setModalDescuentos({ ...modalDescuentos, aplicar: e.target.checked })} />
+              <span>
+                <strong>Aplicar descuentos al cobrar</strong>
+                <span className="block text-xs text-gray-500">En ventas y membresias, siempre dentro del tope de cada producto o plan.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" className="mt-1" checked={modalDescuentos.configurar}
+                onChange={(e) => setModalDescuentos({ ...modalDescuentos, configurar: e.target.checked })} />
+              <span>
+                <strong>Fijar topes de descuento</strong>
+                <span className="block text-xs text-gray-500">Cambiar el descuento maximo de planes y productos, y el descuento de apartados.</span>
+              </span>
+            </label>
+            <button className="btn-primary w-full mt-2">Guardar permisos</button>
           </form>
         </Modal>
       )}

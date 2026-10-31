@@ -248,7 +248,7 @@ export default function Clases() {
               )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Cupo maximo</label>
-                <input type="number" className="input" value={form.capacidadMaxima} onChange={(e) => setForm({ ...form, capacidadMaxima: e.target.value })} />
+                <input min="1" max="2147483647" type="number" className="input" value={form.capacidadMaxima} onChange={(e) => setForm({ ...form, capacidadMaxima: e.target.value })} />
               </div>
             </div>
             <button className="btn-primary w-full mt-2">{modal.editing ? 'Guardar cambios' : 'Crear clase'}</button>

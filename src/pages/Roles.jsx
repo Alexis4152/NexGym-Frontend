@@ -12,6 +12,7 @@ const emptyForm = { nombre: '', secciones: [], nivel: 'OPERATIVO', permisos: [] 
 const PERMISOS_POR_MODULO = [
   { modulo: 'Alumnos', permisos: ['ALUMNOS_VER', 'ALUMNOS_CREAR', 'ALUMNOS_EDITAR', 'ALUMNOS_BAJA'] },
   { modulo: 'Membresias', permisos: ['MEMBRESIAS_VER', 'MEMBRESIAS_CREAR', 'MEMBRESIAS_RENOVAR', 'MEMBRESIAS_SUSPENDER', 'MEMBRESIAS_CANCELAR', 'MEMBRESIAS_PLANES_ADMINISTRAR'] },
+  { modulo: 'Descuentos (solo los otorga el dueño)', permisos: ['DESCUENTOS_CONFIGURAR', 'DESCUENTOS_APLICAR'] },
   { modulo: 'Pagos', permisos: ['PAGOS_VER', 'PAGOS_REGISTRAR', 'PAGOS_CANCELAR'] },
   { modulo: 'Caja', permisos: ['CAJA_VER', 'CAJA_ABRIR', 'CAJA_MOVIMIENTO', 'CAJA_CERRAR'] },
   { modulo: 'Inventario', permisos: ['INVENTARIO_VER', 'INVENTARIO_CREAR', 'INVENTARIO_EDITAR', 'INVENTARIO_ENTRADA', 'INVENTARIO_AJUSTE_NEGATIVO'] },
@@ -29,6 +30,7 @@ const LABEL_PERMISO = {
   ALUMNOS_VER: 'Ver', ALUMNOS_CREAR: 'Crear', ALUMNOS_EDITAR: 'Editar', ALUMNOS_BAJA: 'Dar de baja',
   MEMBRESIAS_VER: 'Ver', MEMBRESIAS_CREAR: 'Crear/asignar', MEMBRESIAS_RENOVAR: 'Renovar',
   MEMBRESIAS_SUSPENDER: 'Suspender', MEMBRESIAS_CANCELAR: 'Cancelar', MEMBRESIAS_PLANES_ADMINISTRAR: 'Administrar planes',
+  DESCUENTOS_CONFIGURAR: 'Fijar topes de descuento', DESCUENTOS_APLICAR: 'Aplicar descuentos al cobrar',
   PAGOS_VER: 'Ver', PAGOS_REGISTRAR: 'Registrar', PAGOS_CANCELAR: 'Cancelar',
   CAJA_VER: 'Ver movimientos', CAJA_ABRIR: 'Abrir corte', CAJA_MOVIMIENTO: 'Registrar ingreso/egreso', CAJA_CERRAR: 'Cerrar corte',
   INVENTARIO_VER: 'Ver', INVENTARIO_CREAR: 'Crear articulos', INVENTARIO_EDITAR: 'Editar articulos',
@@ -48,6 +50,8 @@ const NIVEL_LABEL = { SUPER_ADMIN: 'Plataforma', SUPERVISOR: 'Dueño', ADMIN: 'A
 // El orden ES la jerarquia (mismo criterio que NivelJerarquia en el backend).
 const RANGO = { SUPER_ADMIN: 0, SUPERVISOR: 1, ADMIN: 2, OPERATIVO: 3 };
 const PERMISOS_DE_ROLES = ['ROLES_VER', 'ROLES_ADMINISTRAR'];
+// Espejo de Permiso#otorgaSoloElDueno: solo el Dueño (o la plataforma) los da o los quita.
+const PERMISOS_SOLO_DUENO = ['DESCUENTOS_CONFIGURAR', 'DESCUENTOS_APLICAR'];
 
 // Roles y permisos, homologado con DemoPV (pages/Roles): solo el SUPER_ADMIN crea roles nuevos;
 // el Dueño (o quien administre roles) da y quita secciones/permisos a los roles de nivel
@@ -76,6 +80,7 @@ export default function Roles() {
   /** Puede otorgar este permiso/seccion: SUPER_ADMIN todo; el resto, solo lo que el mismo tiene. */
   const puedeOtorgarPermiso = (p) => isSuperAdmin || hasPermiso(p);
   const puedeOtorgarSeccion = (s) => isSuperAdmin || hasSection(s);
+  const esDueno = isSuperAdmin || user?.nivel === 'SUPERVISOR';
 
   function openCreate() {
     setForm(emptyForm);
@@ -173,7 +178,7 @@ export default function Roles() {
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre del rol</label>
-              <input className="input" value={form.nombre} disabled={esSistema}
+              <input maxLength={60} className="input" value={form.nombre} disabled={esSistema}
                 onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
               {esSistema && <p className="text-xs text-gray-400 mt-1">Rol de sistema: su nombre y nivel no se cambian, solo sus secciones y permisos.</p>}
             </div>
@@ -217,10 +222,11 @@ export default function Roles() {
                       {grupo.permisos.map((p) => {
                         const marcado = form.permisos.includes(p);
                         const deRolesEnOperativo = esOperativo && PERMISOS_DE_ROLES.includes(p);
-                        const bloqueado = deRolesEnOperativo || (!marcado && !puedeOtorgarPermiso(p));
+                        const soloDueno = PERMISOS_SOLO_DUENO.includes(p) && !esDueno;
+                        const bloqueado = deRolesEnOperativo || soloDueno || (!marcado && !puedeOtorgarPermiso(p));
                         return (
                           <label key={p} className={'flex items-center gap-2 text-xs ' + (bloqueado ? 'text-gray-300' : 'text-gray-700')}
-                            title={deRolesEnOperativo ? 'Un rol operativo nunca puede editar roles' : bloqueado ? 'No puedes otorgar un permiso que tú no tienes' : ''}>
+                            title={deRolesEnOperativo ? 'Un rol operativo nunca puede editar roles' : soloDueno ? 'Solo el dueño puede dar o quitar este permiso' : bloqueado ? 'No puedes otorgar un permiso que tú no tienes' : ''}>
                             <input type="checkbox" checked={marcado && !deRolesEnOperativo} disabled={bloqueado} onChange={() => togglePermiso(p)} />
                             {LABEL_PERMISO[p] || p}
                           </label>

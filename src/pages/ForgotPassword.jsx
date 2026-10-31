@@ -33,7 +33,7 @@ export default function ForgotPassword() {
         ) : (
           <form onSubmit={handleSubmit}>
             <label className="block text-sm font-medium text-gray-700 mb-1">Correo</label>
-            <input className="input mb-4" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input maxLength={150} className="input mb-4" value={email} onChange={(e) => setEmail(e.target.value)} />
             <button className="btn-primary w-full" disabled={loading}>
               {loading ? 'Enviando...' : 'Enviar instrucciones'}
             </button>

@@ -230,7 +230,7 @@ function VerificarIdentidad({ s, ctx }) {
         <select className="input sm:!w-auto" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
           {Object.entries(ARCO_METODOS_IDENTIDAD).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <input className="input flex-1" placeholder="Cómo la verificaste (ej. INE mostrada en recepción)" value={notas}
+        <input maxLength={500} className="input flex-1" placeholder="Cómo la verificaste (ej. INE mostrada en recepción)" value={notas}
           onChange={(e) => setNotas(e.target.value)} />
       </div>
       <button type="button" className="btn-primary text-sm" disabled={guardando} onClick={enviar}>
@@ -396,12 +396,12 @@ function MostradorModal({ ctx, onClose, onCreada }) {
         <p className="text-xs text-gray-400 -mt-2">Para alguien que verificaste en persona, con o sin cuenta en el sistema.</p>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-          <input className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+          <input maxLength={150} className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
           {errores.nombre && <p className="text-red-600 text-xs mt-1">{errores.nombre}</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Correo (opcional)</label>
-          <input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <input maxLength={150} className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <p className="text-xs text-gray-400 mt-1">Si es el de una cuenta del sistema, queda ligada. También se usa para mandarle las respuestas.</p>
         </div>
         <div>
@@ -434,14 +434,14 @@ function MostradorModal({ ctx, onClose, onCreada }) {
         </label>
         {form.representante && (
           <div>
-            <input className="input" placeholder="Nombre de a quién representa" value={form.representadoNombre}
+            <input maxLength={150} className="input" placeholder="Nombre de a quién representa" value={form.representadoNombre}
               onChange={(e) => setForm({ ...form, representadoNombre: e.target.value })} />
             {errores.representadoNombre && <p className="text-red-600 text-xs mt-1">{errores.representadoNombre}</p>}
           </div>
         )}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Cómo verificaste su identidad</label>
-          <input className="input" placeholder="Ej. INE mostrada en recepción" value={form.identidadNotas}
+          <input maxLength={500} className="input" placeholder="Ej. INE mostrada en recepción" value={form.identidadNotas}
             onChange={(e) => setForm({ ...form, identidadNotas: e.target.value })} />
           {errores.identidadNotas && <p className="text-red-600 text-xs mt-1">{errores.identidadNotas}</p>}
         </div>

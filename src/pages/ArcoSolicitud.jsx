@@ -4,20 +4,21 @@ import { crearSolicitudArcoPublica } from '../api/arco';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 import { ARCO_TIPOS, ARCO_TIPO_ETIQUETA } from '../utils/arcoTipos.js';
+import PublicFooter from '../components/PublicFooter.jsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Formulario público de derechos ARCO (/arco), sin sesión ni centro: la solicitud es de la
 // plataforma y la atiende el SUPER_ADMIN. El correo debe estar registrado en el sistema
 // (usuario o alumno) y hay que confirmarlo con el link que llega; desde ese mismo link se
-// da seguimiento (ArcoSeguimiento.jsx). Se enlaza desde el login.
-export default function ArcoSolicitud() {
+// da seguimiento (ArcoSeguimiento.jsx). Se enlaza desde el pie de página público.
+// `tipoInicial`: /eliminar-cuenta la abre ya con Cancelación elegida.
+export default function ArcoSolicitud({ tipoInicial = '' }) {
   const { confirmDialog } = useNotify();
   const [form, setForm] = useState({
-    nombre: '', email: '', telefono: '', tipo: '', detalle: '', representante: false, representadoNombre: '',
+    nombre: '', email: '', telefono: '', tipo: tipoInicial, detalle: '', representante: false, representadoNombre: '',
   });
   const [aceptaAviso, setAceptaAviso] = useState(false);
-  const [verAviso, setVerAviso] = useState(false);
   const [errores, setErrores] = useState({});
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
@@ -65,11 +66,15 @@ export default function ArcoSolicitud() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-8">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 py-8">
       <div className="card w-full max-w-lg">
-        <h1 className="text-xl font-bold text-brand-700 mb-1">Derechos ARCO</h1>
+        <h1 className="text-xl font-bold text-brand-700 mb-1">
+          {tipoInicial === 'CANCELACION' ? 'Eliminar mis datos' : 'Derechos ARCO'}
+        </h1>
         <p className="text-sm text-gray-500 mb-6">
-          Acceso, Rectificación, Cancelación, Oposición, Revocación o Limitación sobre tus datos personales en NexoraSport.
+          {tipoInicial === 'CANCELACION'
+            ? 'Pide que se eliminen tus datos personales de NexoraSport. Es una solicitud ARCO de Cancelación: la revisamos y te respondemos por correo.'
+            : 'Acceso, Rectificación, Cancelación, Oposición, Revocación o Limitación sobre tus datos personales en NexoraSport.'}
         </p>
 
         {enviada ? (
@@ -84,12 +89,12 @@ export default function ArcoSolicitud() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Tu nombre</label>
-              <input className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+              <input maxLength={150} className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
               {errores.nombre && <p className="text-red-600 text-xs mt-1">{errores.nombre}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Tu correo</label>
-              <input className="input" type="email" placeholder="correo@ejemplo.com" value={form.email}
+              <input maxLength={150} className="input" type="email" placeholder="correo@ejemplo.com" value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })} />
               <p className="text-xs text-gray-400 mt-1">
                 Usa el correo que registraste en tu centro deportivo (o el de tu cuenta del sistema). Te mandaremos un link para confirmarlo.
@@ -137,7 +142,7 @@ export default function ArcoSolicitud() {
               </label>
               {form.representante && (
                 <div>
-                  <input className="input" placeholder="Nombre de la persona a la que representas" value={form.representadoNombre}
+                  <input maxLength={150} className="input" placeholder="Nombre de la persona a la que representas" value={form.representadoNombre}
                     onChange={(e) => setForm({ ...form, representadoNombre: e.target.value })} />
                   {errores.representadoNombre && <p className="text-red-600 text-xs mt-1">{errores.representadoNombre}</p>}
                 </div>
@@ -149,25 +154,12 @@ export default function ArcoSolicitud() {
                 <input type="checkbox" className="mt-0.5" checked={aceptaAviso} onChange={(e) => setAceptaAviso(e.target.checked)} />
                 <span>
                   Acepto el{' '}
-                  <button type="button" className="text-brand-600 hover:underline" onClick={() => setVerAviso((v) => !v)}>
+                  <Link to="/aviso-de-privacidad" target="_blank" className="text-brand-600 hover:underline">
                     aviso de privacidad
-                  </button>
+                  </Link>
                 </span>
               </label>
               {errores.aceptaAviso && <p className="text-red-600 text-xs mt-1">{errores.aceptaAviso}</p>}
-              {verAviso && (
-                <div className="mt-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-xs text-gray-600 space-y-1.5">
-                  <p>
-                    Los datos que nos compartas en este formulario (nombre, correo, teléfono y el detalle que escribas) se usan
-                    únicamente para identificarte, dar seguimiento a tu solicitud y responderte por correo. No se usan para
-                    otros fines ni se comparten con terceros.
-                  </p>
-                  <p>
-                    Como titular tienes derecho a Acceder, Rectificar, Cancelar u Oponerte al tratamiento de tus datos (derechos
-                    ARCO), así como a Revocar tu consentimiento o Limitar su uso: es justo lo que este formulario te permite ejercer.
-                  </p>
-                </div>
-              )}
             </div>
 
             {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">{error}</div>}
@@ -179,6 +171,7 @@ export default function ArcoSolicitud() {
           </form>
         )}
       </div>
+      <PublicFooter />
     </div>
   );
 }

@@ -8,8 +8,8 @@ import Pagination from '../components/Pagination.jsx';
 import PhoneInput from '../components/PhoneInput.jsx';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 
-// `email` = correo de ACCESO (su usuario de login); `emailPersonal` = contacto, opcional.
-const emptyForm = { nombre: '', telefono: '', email: '', emailPersonal: '', especialidad: '', disciplinaIds: [], sucursalIds: [], fotoUrl: null, usuarioId: null };
+// `email` = correo de ACCESO (su usuario de login); es el unico correo del instructor.
+const emptyForm = { nombre: '', telefono: '', email: '', especialidad: '', disciplinaIds: [], sucursalIds: [], fotoUrl: null, usuarioId: null };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Mismas reglas que DocumentoInstructorService en el backend.
 const TIPOS_DOCUMENTO = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
@@ -57,7 +57,7 @@ export default function Instructores() {
 
   function openEdit(i) {
     setForm({
-      nombre: i.nombre, telefono: i.telefono || '', email: i.email || '', emailPersonal: i.emailPersonal || '',
+      nombre: i.nombre, telefono: i.telefono || '', email: i.email || '',
       especialidad: i.especialidad || '',
       disciplinaIds: i.disciplinaIds || [], sucursalIds: i.sucursalIds || [], fotoUrl: i.fotoUrl || null,
       usuarioId: i.usuarioId || null,
@@ -111,10 +111,6 @@ export default function Instructores() {
       setErrors({ email: 'Captura el correo de acceso: será su usuario para iniciar sesión' });
       return;
     }
-    if (form.emailPersonal.trim() && !EMAIL_RE.test(form.emailPersonal.trim())) {
-      setErrors({ emailPersonal: 'Captura un correo válido' });
-      return;
-    }
     if (form.disciplinaIds.length === 0) {
       setErrors({ disciplinaIds: 'Selecciona al menos una disciplina' });
       return;
@@ -128,7 +124,7 @@ export default function Instructores() {
     } else if (!(await confirmarGuardado(confirmDialog, { editando: true, que: 'al instructor', nombre: form.nombre }))) {
       return;
     }
-    const payload = { ...form, email: form.email.trim(), emailPersonal: form.emailPersonal.trim() || null };
+    const payload = { ...form, email: form.email.trim() };
     try {
       if (modal.editing) {
         const { data } = await instructoresApi.updateInstructor(modal.editing, payload);
@@ -227,7 +223,7 @@ export default function Instructores() {
                 <td className="text-gray-600">{i.disciplinaNombres?.join(', ') || '-'}</td>
                 {sucursales.length > 1 && <td className="text-gray-500">{i.sucursalNombres?.join(', ') || 'Todas'}</td>}
                 <td className="text-gray-600">
-                  {i.telefono || i.emailPersonal || '-'}
+                  {i.telefono || '-'}
                   {i.usuarioId
                     ? <span className="block text-xs text-gray-400">Acceso: {i.email}</span>
                     : <span className="block text-xs text-amber-600">Sin acceso al sistema</span>}
@@ -274,7 +270,7 @@ export default function Instructores() {
             )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-              <input className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+              <input maxLength={150} className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
               {errors.nombre && <p className="text-xs text-red-600 mt-1">{errors.nombre}</p>}
             </div>
             <div>
@@ -286,22 +282,16 @@ export default function Instructores() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Correo de acceso <span className="text-red-500">*</span>
                 </label>
-                <input className="input" type="email" autoComplete="off" placeholder="instructor@tugimnasio.com"
+                <input maxLength={150} className="input" type="email" autoComplete="off" placeholder="instructor@tugimnasio.com"
                   value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
                 {errors.email
                   ? <p className="text-xs text-red-600 mt-1">{errors.email}</p>
                   : (
                     <p className="text-xs text-gray-500 mt-1">
-                      Será su <span className="font-medium">usuario para iniciar sesión</span>. Puede ser un correo institucional o el personal.
+                      Será su <span className="font-medium">usuario para iniciar sesión</span> y el correo donde le llegan sus avisos.
                       {form.usuarioId ? ' Si lo cambias, su usuario de login cambia también.' : ' Al guardar se le envía una contraseña temporal.'}
                     </p>
                   )}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Correo personal (opcional)</label>
-                <input className="input" type="email" autoComplete="off" placeholder="Para contactarlo si el de acceso es institucional"
-                  value={form.emailPersonal} onChange={(e) => setForm({ ...form, emailPersonal: e.target.value })} />
-                {errors.emailPersonal && <p className="text-xs text-red-600 mt-1">{errors.emailPersonal}</p>}
               </div>
               {modal.editing && !form.usuarioId && (
                 <p className="text-xs bg-amber-50 text-amber-800 rounded px-2 py-1">

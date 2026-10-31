@@ -136,7 +136,7 @@ export default function Sucursales() {
           <form onSubmit={handleSubmitSucursal} className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-              <input className="input" placeholder="Ej. Sucursal Norte" value={sucursalForm.nombre} onChange={(e) => setSucursalForm({ ...sucursalForm, nombre: e.target.value })} />
+              <input maxLength={150} className="input" placeholder="Ej. Sucursal Norte" value={sucursalForm.nombre} onChange={(e) => setSucursalForm({ ...sucursalForm, nombre: e.target.value })} />
             </div>
             <div>
               <h3 className="text-sm font-semibold text-gray-800 mb-1">Domicilio</h3>
@@ -151,7 +151,7 @@ export default function Sucursales() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Notas (opcional)</label>
-              <textarea className="input" rows={2} value={sucursalForm.notas} onChange={(e) => setSucursalForm({ ...sucursalForm, notas: e.target.value })} />
+              <textarea maxLength={300} className="input" rows={2} value={sucursalForm.notas} onChange={(e) => setSucursalForm({ ...sucursalForm, notas: e.target.value })} />
             </div>
             <button className="btn-primary w-full mt-2">{modalSucursal.editing ? 'Guardar cambios' : 'Crear sucursal'}</button>
           </form>
