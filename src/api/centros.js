@@ -10,3 +10,8 @@ export const uploadLogoCentro = (id, file) => {
   formData.append('file', file);
   return api.post(`/centros/${id}/logo`, formData);
 };
+
+/** Festivos / dias en que el centro no abre (ver CalendarioCentroService). */
+export const listDiasInhabiles = (centroId) => api.get(`/centros/${centroId}/dias-inhabiles`);
+export const agregarDiaInhabil = (centroId, data) => api.post(`/centros/${centroId}/dias-inhabiles`, data);
+export const eliminarDiaInhabil = (centroId, id) => api.delete(`/centros/${centroId}/dias-inhabiles/${id}`);

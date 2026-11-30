@@ -17,3 +17,9 @@ export const consultarPublicApartado = (slug, data) => publicApi.post(`/public/c
 export const buscarPublicApartadosPorTelefono = (slug, data) => publicApi.post(`/public/centros/${slug}/apartados/consulta-telefono`, data);
 // { folio, telefono, motivo? } -> el cliente cancela su propio apartado (PENDIENTE o ACTIVO)
 export const cancelarPublicApartado = (slug, data) => publicApi.post(`/public/centros/${slug}/apartados/cancelar`, data);
+
+// Enlace personal "Mis clases" del alumno (el token es la credencial). Cada cambio devuelve la vista actualizada.
+export const getMisClases = (token) => publicApi.get(`/public/mis-clases/${token}`);
+export const avisarNoAsistire = (token, data) => publicApi.post(`/public/mis-clases/${token}/avisos`, data);
+export const quitarAvisoNoAsistire = (token, avisoId) => publicApi.delete(`/public/mis-clases/${token}/avisos/${avisoId}`);
+export const cancelarMiReserva = (token, reservaId) => publicApi.post(`/public/mis-clases/${token}/reservas/${reservaId}/cancelar`);

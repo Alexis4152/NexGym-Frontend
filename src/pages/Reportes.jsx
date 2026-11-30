@@ -641,7 +641,8 @@ function TabOperacion({ from, to }) {
 
       <div className="card">
         <h3 className="font-semibold text-gray-800 mb-3">Ocupación de clases</h3>
-        <Tabla headers={['Clase', 'Instructor', 'Sucursal', 'Cupo', 'Reservados', 'Asistieron', '% Ocupación']} rows={ocupacion.map((o) => (
+        <p className="text-xs text-gray-400 -mt-2 mb-3">Lugares apartados = horarios fijos vigentes + reservas, sumados en todas las fechas del periodo.</p>
+        <Tabla headers={['Clase', 'Instructor', 'Sucursal', 'Cupo', 'Lugares apartados', 'Asistieron', '% Ocupación']} rows={ocupacion.map((o) => (
           <tr key={o.claseId} className="border-b border-gray-50">
             <td className="py-2 text-gray-800">{o.disciplinaNombre} · {o.horario}</td>
             <td className="text-gray-600">{o.instructorNombre || '-'}</td>

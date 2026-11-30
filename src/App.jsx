@@ -41,6 +41,7 @@ import CentroInfo from './pages/CentroInfo.jsx';
 import CorreoSistema from './pages/CorreoSistema.jsx';
 import ArcoSolicitud from './pages/ArcoSolicitud.jsx';
 import ArcoSeguimiento from './pages/ArcoSeguimiento.jsx';
+import MisClases from './pages/MisClases.jsx';
 import MisSolicitudesArco from './pages/MisSolicitudesArco.jsx';
 import SolicitudesArco from './pages/SolicitudesArco.jsx';
 import AvisoPrivacidad from './pages/AvisoPrivacidad.jsx';
@@ -56,6 +57,8 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/tienda/:slug" element={<PublicApartar />} />
+      {/* Enlace personal del alumno: ve sus clases y libera su lugar (el token es la credencial) */}
+      <Route path="/mis-clases/:token" element={<MisClases />} />
       {/* Derechos ARCO: de la plataforma, sin centro ni sesion (el link del correo es la credencial) */}
       <Route path="/arco" element={<ArcoSolicitud />} />
       <Route path="/arco/seguimiento/:token" element={<ArcoSeguimiento />} />

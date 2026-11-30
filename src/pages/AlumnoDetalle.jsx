@@ -7,6 +7,7 @@ import * as disciplinasApi from '../api/disciplinas';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
+import HorariosFijosAlumno from '../components/HorariosFijosAlumno.jsx';
 import { generarQrDataUrl } from '../utils/qr.js';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 import CampoDescuentoPlan, { errorDescuentoPlan } from '../components/CampoDescuentoPlan.jsx';
@@ -339,6 +340,8 @@ export default function AlumnoDetalle() {
           )}
         </div>
       )}
+
+      <HorariosFijosAlumno alumnoId={id} alumnoNombre={alumno?.nombre} telefono={alumno?.telefono} puedeEditar={puedeEditar} />
 
       <div className="card mb-6">
         <div className="flex items-center justify-between mb-3">

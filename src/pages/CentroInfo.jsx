@@ -5,6 +5,7 @@ import { useNotify } from '../context/NotifyContext.jsx';
 import { applyBrandColor } from '../utils/theme';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 import DomicilioForm, { domicilioDesde, validarDomicilio, erroresDomicilioDelServidor } from '../components/DomicilioForm.jsx';
+import DiasInhabilesCentro from '../components/DiasInhabilesCentro.jsx';
 
 // El backend manda `domicilio` null mientras no se capture; el formulario siempre trabaja con un objeto.
 const conDomicilio = (c) => ({ ...c, domicilio: domicilioDesde(c.domicilio), direccionAnterior: !c.domicilio && c.direccion ? c.direccion : '' });
@@ -193,6 +194,26 @@ export default function CentroInfo() {
         </div>
 
         <hr className="border-gray-100" />
+        <h2 className="font-semibold text-gray-800">Días de operación</h2>
+        <div className="space-y-2">
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input type="radio" name="operaDomingos" className="mt-1" checked={!form.operaDomingos}
+              onChange={() => setForm({ ...form, operaDomingos: false })} />
+            <span className="text-sm text-gray-700">Lunes a sábado <span className="text-gray-400">(el domingo no es día hábil)</span></span>
+          </label>
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input type="radio" name="operaDomingos" className="mt-1" checked={!!form.operaDomingos}
+              onChange={() => setForm({ ...form, operaDomingos: true })} />
+            <span className="text-sm text-gray-700">Lunes a domingo</span>
+          </label>
+          <p className="text-xs text-gray-400">
+            Define el siguiente día hábil en que empieza a correr una membresía cuando ya no hay clase disponible el día que se
+            contrata. Los días festivos o de cierre se registran abajo, en "Días inhábiles". La duración de la membresía se
+            sigue contando en días calendario.
+          </p>
+        </div>
+
+        <hr className="border-gray-100" />
         <h2 className="font-semibold text-gray-800">Caja</h2>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Cierre automatico de cortes (hora)</label>
@@ -216,6 +237,7 @@ export default function CentroInfo() {
 
         <button className="btn-primary w-full mt-2">Guardar cambios</button>
       </form>
+      <DiasInhabilesCentro centroId={centroId} />
     </div>
   );
 }
