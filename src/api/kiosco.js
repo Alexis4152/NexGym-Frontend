@@ -6,14 +6,20 @@ import api from './axios';
 // token del dispositivo (X-Kiosco-Token), que solo sirve para escanear.
 const kioscoApi = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api', timeout: 15000 });
 const TOKEN_KEY = 'nexorasport_kiosco_token';
+// Cada enlace (/plaza, /centro-sur...) guarda su propio token: un mismo equipo puede abrir la
+// pantalla que le toca. /kiosco (sin enlace) sigue usando la llave de siempre.
+let llave = TOKEN_KEY;
+export const usarPantalla = (enlace) => { llave = enlace ? `${TOKEN_KEY}:${enlace}` : TOKEN_KEY; };
 
-export const tokenGuardado = () => localStorage.getItem(TOKEN_KEY);
-export const guardarToken = (token) => localStorage.setItem(TOKEN_KEY, token);
-export const olvidarToken = () => localStorage.removeItem(TOKEN_KEY);
+export const tokenGuardado = () => localStorage.getItem(llave);
+export const guardarToken = (token) => localStorage.setItem(llave, token);
+export const olvidarToken = () => localStorage.removeItem(llave);
 
 const conToken = () => ({ headers: { 'X-Kiosco-Token': tokenGuardado() || '' } });
 
-export const vincular = (codigo) => kioscoApi.post('/public/kiosco/vincular', { codigo });
+export const vincular = (codigo, enlace) => kioscoApi.post('/public/kiosco/vincular', { codigo, enlace: enlace || null });
+/** Marca de la pantalla de un enlace (nombre, sucursal, logo) para mostrarla antes de vincular. */
+export const pantalla = (enlace) => kioscoApi.get(`/public/kiosco/pantalla/${encodeURIComponent(enlace)}`);
 export const info = () => kioscoApi.get('/public/kiosco/info', conToken());
 /** { qr, claseId?, disciplinaId?, membresiaId? } -> lo que se le muestra al alumno. */
 export const escanear = (data) => kioscoApi.post('/public/kiosco/escaneo', data, conToken());

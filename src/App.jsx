@@ -64,6 +64,9 @@ export default function App() {
       <Route path="/mis-clases/:token" element={<MisClases />} />
       {/* Pantalla de la entrada (modo kiosco): sin sesion, con token de dispositivo. */}
       <Route path="/kiosco" element={<Kiosco />} />
+      {/* Enlace propio de cada pantalla de acceso (p. ej. /plaza). Las rutas del sistema tienen
+          prioridad y el backend no deja usar sus nombres como enlace. */}
+      <Route path="/:enlaceAcceso" element={<Kiosco />} />
       {/* Derechos ARCO: de la plataforma, sin centro ni sesion (el link del correo es la credencial) */}
       <Route path="/arco" element={<ArcoSolicitud />} />
       <Route path="/arco/seguimiento/:token" element={<ArcoSeguimiento />} />

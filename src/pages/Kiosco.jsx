@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import * as kioscoApi from '../api/kiosco';
 import { useLectorGlobal } from '../hooks/useLectorGlobal.js';
@@ -169,7 +170,7 @@ function IlustracionQr() {
 }
 
 // ---------------------------------------------------------------- pantalla de vinculacion
-function Vincular({ onVinculado }) {
+function Vincular({ onVinculado, enlace, pantalla }) {
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -179,7 +180,7 @@ function Vincular({ onVinculado }) {
     setEnviando(true);
     setError('');
     try {
-      const { data } = await kioscoApi.vincular(codigo);
+      const { data } = await kioscoApi.vincular(codigo, enlace);
       kioscoApi.guardarToken(data.data.token);
       onVinculado(data.data.info);
     } catch (err) {
@@ -191,13 +192,18 @@ function Vincular({ onVinculado }) {
 
   return (
     <div className="min-h-screen text-white flex items-center justify-center p-6 relative">
-      <FondoMarca logo={logoNexora} />
+      <FondoMarca logo={pantalla?.logoUrl || logoNexora} />
       <form onSubmit={enviar} className="relative z-10 w-full max-w-xl bg-white text-slate-900 rounded-[2rem] p-8 sm:p-10 text-center space-y-6 shadow-2xl shadow-[rgb(var(--brand-600)/0.35)] kiosco-subir">
-        <img src={logoNexora} alt="Nexora" className="w-24 h-24 rounded-full mx-auto shadow-[0_0_24px_rgb(var(--brand-500)/0.5)]" />
+        <img src={pantalla?.logoUrl || logoNexora} alt={pantalla?.centroNombre || 'Nexora'}
+          className="w-24 h-24 rounded-full mx-auto object-cover bg-white shadow-[0_0_24px_rgb(var(--brand-500)/0.5)]" />
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold">Vincular pantalla de acceso</h1>
+          <h1 className="text-3xl sm:text-4xl font-extrabold">{pantalla ? pantalla.dispositivoNombre : 'Vincular pantalla de acceso'}</h1>
+          {pantalla && (
+            <p className="text-lg font-semibold text-brand-700 mt-1">{pantalla.centroNombre} · {pantalla.sucursalNombre}</p>
+          )}
           <p className="text-lg text-slate-500 mt-2">
-            En el sistema ve a <b>Gestión deportiva → Pantalla de acceso</b>, elige el dispositivo y escribe aquí su código.
+            En el sistema ve a <b>Gestión deportiva → Pantalla de acceso</b>
+            {pantalla ? <>, busca <b>{pantalla.dispositivoNombre}</b> y escribe aquí su código.</> : ', elige el dispositivo y escribe aquí su código.'}
           </p>
         </div>
         <input
@@ -237,7 +243,26 @@ function FraseRotativa() {
 }
 
 // ---------------------------------------------------------------- kiosco
+// Enlace que no corresponde a ninguna pantalla (o a una pagina que no existe).
+function NoExiste() {
+  return (
+    <div className="h-[100dvh] text-white flex items-center justify-center p-6 relative">
+      <FondoMarca logo={logoNexora} />
+      <div className="relative z-10 text-center space-y-4 kiosco-subir">
+        <img src={logoNexora} alt="Nexora" className="w-20 h-20 rounded-full mx-auto shadow-[0_0_24px_rgb(var(--brand-500)/0.5)]" />
+        <h1 className="text-4xl font-extrabold">Esta página no existe</h1>
+        <p className="text-xl text-white/70">Revisa el enlace de la pantalla de acceso en el sistema.</p>
+        <a href="/" className="inline-block mt-2 rounded-full bg-white/10 ring-1 ring-white/20 px-6 py-2 font-semibold hover:bg-white/15">Ir al inicio</a>
+      </div>
+    </div>
+  );
+}
+
 export default function Kiosco() {
+  const { enlaceAcceso } = useParams();
+  const enlace = enlaceAcceso ? enlaceAcceso.toLowerCase() : null;
+  kioscoApi.usarPantalla(enlace);
+  const [pantalla, setPantalla] = useState(undefined); // undefined = cargando; null = no existe
   const [info, setInfo] = useState(null);
   const [vinculado, setVinculado] = useState(!!kioscoApi.tokenGuardado());
   const [resultado, setResultado] = useState(null); // ResultadoDto | {tipo:'ERROR',...}
@@ -256,6 +281,19 @@ export default function Kiosco() {
     setInfo(null);
     setResultado(null);
   }, []);
+
+  // Con enlace propio (/plaza): la marca de esa pantalla, para mostrarla antes de vincular.
+  useEffect(() => {
+    if (!enlace) return;
+    kioscoApi.pantalla(enlace)
+      .then(({ data }) => { setPantalla(data.data); if (data.data.colorPrimario) applyBrandColor(data.data.colorPrimario); })
+      .catch(() => setPantalla(null));
+  }, [enlace]);
+
+  // Si el token guardado es de otra pantalla (otro enlace), se vuelve a vincular aqui.
+  useEffect(() => {
+    if (enlace && info?.enlace && info.enlace !== enlace) desvincular();
+  }, [enlace, info?.enlace, desvincular]);
 
   // Info del dispositivo y revision periodica (si lo dieron de baja, vuelve a pedir codigo).
   useEffect(() => {
@@ -343,7 +381,9 @@ export default function Kiosco() {
   const iniciarPulsacion = () => { pulsacionRef.current = setTimeout(() => setMenu(true), 3000); };
   const cancelarPulsacion = () => clearTimeout(pulsacionRef.current);
 
-  if (!vinculado) return <Vincular onVinculado={(i) => { setInfo(i); setVinculado(true); }} />;
+  if (enlace && pantalla === null) return <NoExiste />;
+  if (enlace && pantalla === undefined) return <div className="h-[100dvh] bg-[#050b18]" />;
+  if (!vinculado) return <Vincular enlace={enlace} pantalla={pantalla} onVinculado={(i) => { setInfo(i); setVinculado(true); }} />;
 
   const logo = info?.logoUrl || logoNexora;
   const centro = info?.centroNombre || '';

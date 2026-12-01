@@ -7,7 +7,10 @@ import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 
-const VACIO = { nombre: '', sucursalId: '', tipoControl: 'PANTALLA', modoLectura: 'LECTOR' };
+const VACIO = { nombre: '', sucursalId: '', tipoControl: 'PANTALLA', modoLectura: 'LECTOR', enlace: '' };
+// Igual que EnlacePantalla#normalizar en el backend: minusculas, sin acentos, letras/numeros/guiones.
+const normalizarEnlace = (t) => (t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40);
 const MODO_LECTURA = { LECTOR: 'Lector de QR', CAMARA: 'Cámara del equipo' };
 
 function fechaHora(v) {
@@ -24,7 +27,17 @@ export default function DispositivosAcceso() {
   const [sucursales, setSucursales] = useState([]);
   const [modal, setModal] = useState(null); // { editing, form }
   const [cargando, setCargando] = useState(true);
-  const urlKiosco = `${window.location.origin}/kiosco`;
+  const origen = window.location.origin;
+  const urlDe = (enlace) => `${origen}/${enlace}`;
+
+  async function copiar(texto) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      notify('Enlace copiado', 'success');
+    } catch {
+      notify(texto, 'info');
+    }
+  }
 
   async function load() {
     try {
@@ -97,7 +110,7 @@ export default function DispositivosAcceso() {
       </div>
       <p className="text-sm text-gray-500 mb-6 max-w-3xl">
         Una pantalla o tableta en la entrada donde el alumno escanea su QR y ve en grande si puede pasar.
-        Para conectarla, abre <b className="font-mono">{urlKiosco}</b> en ese equipo y escribe el código del dispositivo.
+        Cada pantalla tiene su propio enlace (p. ej. <b className="font-mono">{urlDe('plaza')}</b>): ábrelo en ese equipo y escribe el código del dispositivo.
         Cada entrada y cada rechazo te llegan como aviso en la campana ✅ de la parte superior.
       </p>
 
@@ -116,6 +129,16 @@ export default function DispositivosAcceso() {
                 <td className="py-3">
                   <p className="font-medium text-gray-800">{d.nombre}</p>
                   <p className="text-xs text-gray-500">{MODO_LECTURA[d.modoLectura] || d.modoLectura}</p>
+                  {d.activo && d.enlace && (
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <a href={urlDe(d.enlace)} target="_blank" rel="noopener noreferrer"
+                        className="font-mono text-xs text-brand-700 bg-brand-50 rounded px-2 py-0.5 hover:underline truncate max-w-[16rem]">
+                        {urlDe(d.enlace).replace(/^https?:\/\//, '')}
+                      </a>
+                      <button type="button" className="text-xs text-gray-500 hover:text-gray-800" title="Copiar enlace"
+                        onClick={() => copiar(urlDe(d.enlace))}>📋</button>
+                    </div>
+                  )}
                   {d.tipoControl === 'TORNIQUETE' && <p className="text-xs text-gray-500">Con torniquete (integración pendiente)</p>}
                 </td>
                 <td>{d.sucursalNombre}</td>
@@ -136,7 +159,7 @@ export default function DispositivosAcceso() {
                   {d.activo && (
                     <div className="inline-flex gap-1.5 justify-end">
                       <IconButton icon={PencilIcon} label="Editar" variant="primary"
-                        onClick={() => setModal({ editing: d.id, form: { nombre: d.nombre, sucursalId: d.sucursalId, tipoControl: d.tipoControl, modoLectura: d.modoLectura } })} />
+                        onClick={() => setModal({ editing: d.id, form: { nombre: d.nombre, sucursalId: d.sucursalId, tipoControl: d.tipoControl, modoLectura: d.modoLectura, enlace: d.enlace || '' } })} />
                       <IconButton icon={RefreshIcon} label={d.vinculado ? 'Cambiar equipo (nuevo código)' : 'Nuevo código'} onClick={() => nuevoCodigo(d)} />
                       <IconButton icon={ArchiveIcon} label="Dar de baja" variant="danger" onClick={() => darDeBaja(d)} />
                     </div>
@@ -163,6 +186,20 @@ export default function DispositivosAcceso() {
                 {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
               </select>
               <p className="text-xs text-gray-500 mt-1">Solo se registran clases de esta sucursal.</p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Enlace de la pantalla</label>
+              <div className="flex items-stretch rounded-lg border border-gray-300 focus-within:ring-2 focus-within:ring-brand-500 overflow-hidden">
+                <span className="px-3 flex items-center bg-gray-50 text-gray-500 text-sm border-r border-gray-300 whitespace-nowrap">{origen.replace(/^https?:\/\//, '')}/</span>
+                <input className="flex-1 px-3 py-2 text-sm font-mono outline-none" maxLength={40}
+                  placeholder={normalizarEnlace(sucursales.find((s) => String(s.id) === String(modal.form.sucursalId))?.nombre) || 'plaza'}
+                  value={modal.form.enlace}
+                  onChange={(e) => setModal((m) => ({ ...m, form: { ...m.form, enlace: normalizarEnlace(e.target.value) } }))} />
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                Por ejemplo <b>plaza</b> o el nombre de la sucursal. Vacío = se usa el nombre de la sucursal.
+                Si lo cambias, la pantalla tendrá que abrirse en el enlace nuevo.
+              </p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Cómo se escanea el QR</label>
