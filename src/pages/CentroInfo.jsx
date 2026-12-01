@@ -6,6 +6,7 @@ import { applyBrandColor } from '../utils/theme';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 import DomicilioForm, { domicilioDesde, validarDomicilio, erroresDomicilioDelServidor } from '../components/DomicilioForm.jsx';
 import DiasInhabilesCentro from '../components/DiasInhabilesCentro.jsx';
+import { prepararImagen, errorSubirImagen } from '../utils/imagenes.js';
 
 // El backend manda `domicilio` null mientras no se capture; el formulario siempre trabaja con un objeto.
 const conDomicilio = (c) => ({ ...c, domicilio: domicilioDesde(c.domicilio), direccionAnterior: !c.domicilio && c.direccion ? c.direccion : '' });
@@ -34,9 +35,15 @@ export default function CentroInfo() {
     }
     if (!(await confirmarGuardado(confirmDialog, { editando: true, que: 'la configuración del centro', nombre: form.nombre }))) return;
     try {
-      const { data } = await centrosApi.updateCentro(centroId, form);
+      const payload = {
+        ...form,
+        creditoLimiteAlumno: form.creditoLimiteAlumno === '' || form.creditoLimiteAlumno == null ? null : Number(form.creditoLimiteAlumno),
+      };
+      const { data } = await centrosApi.updateCentro(centroId, payload);
       setForm(conDomicilio(data.data));
       applyBrandColor(data.data.colorPrimario);
+      // El menu (modulo Creditos) y el POS dependen de esta configuracion.
+      window.dispatchEvent(new Event('centro-actualizado'));
       notify('Configuracion actualizada', 'success');
     } catch (err) {
       const errsServidor = erroresDomicilioDelServidor(err.response?.data?.data);
@@ -54,12 +61,14 @@ export default function CentroInfo() {
     }
     setSubiendoLogo(true);
     try {
-      const { data } = await centrosApi.uploadLogoCentro(centroId, file);
+      const { data } = await centrosApi.uploadLogoCentro(centroId, await prepararImagen(file));
       // Conserva lo que el usuario lleve capturado en el formulario; solo cambia el logo.
       setForm((f) => ({ ...f, logoUrl: data.data.logoUrl }));
+      // El menu lateral muestra el logo: que lo vuelva a pedir.
+      window.dispatchEvent(new Event('centro-actualizado'));
       notify('Logo actualizado', 'success');
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo subir el logo', 'error');
+      notify(errorSubirImagen(err, 'No se pudo subir el logo'), 'error');
     } finally {
       setSubiendoLogo(false);
       e.target.value = '';
@@ -115,7 +124,7 @@ export default function CentroInfo() {
               <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleSubirLogo} disabled={subiendoLogo} />
             </label>
           </div>
-          <p className="text-xs text-gray-400 mt-1">Aparece en el catalogo publico y en el folleto/QR de apartados.</p>
+          <p className="text-xs text-gray-400 mt-1">Aparece en el menú lateral, en el catálogo público y en el folleto/QR de apartados. PNG, JPG o WEBP; de preferencia cuadrado.</p>
         </div>
 
         <hr className="border-gray-100" />
@@ -234,6 +243,27 @@ export default function CentroInfo() {
             </span>
           </span>
         </label>
+
+        <div className="border-t border-gray-100 pt-4">
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" className="mt-1" checked={!!form.creditosActivo} onChange={(e) => setForm({ ...form, creditosActivo: e.target.checked })} />
+            <span>
+              <span className="text-sm font-medium text-gray-700">Créditos (fiado) a alumnos</span>
+              <span className="block text-xs text-gray-400">
+                En el punto de venta aparece «Crédito»: se escanea el QR del alumno, puede dejar un pago y el resto queda a su cuenta.
+                En Ventas y tienda aparece «Créditos» para ver quién debe y cobrar.
+              </span>
+            </span>
+          </label>
+          {form.creditosActivo && (
+            <div className="mt-3 ml-6">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Deuda máxima por alumno (opcional)</label>
+              <input type="number" min="0" step="0.01" max="9999999999.99" className="input w-48" placeholder="Sin límite"
+                value={form.creditoLimiteAlumno ?? ''} onChange={(e) => setForm({ ...form, creditoLimiteAlumno: e.target.value })} />
+              <p className="text-xs text-gray-400 mt-1">Si una venta deja al alumno debiendo más de esto, no se permite (puede dejar un pago mayor). Vacío = sin límite.</p>
+            </div>
+          )}
+        </div>
 
         <button className="btn-primary w-full mt-2">Guardar cambios</button>
       </form>

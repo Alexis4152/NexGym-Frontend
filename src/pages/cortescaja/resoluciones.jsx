@@ -4,7 +4,7 @@ import * as cajasApi from '../../api/cajasRegistradoras';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useNotify } from '../../context/NotifyContext.jsx';
 import Modal from '../../components/Modal.jsx';
-import { fmt, fmtFecha, Fila, OpcionRadio, METODO_CONTEO_LABEL, DESTINO_RETIRO, RESOLUCION_ENTREGA } from './comun.jsx';
+import { fmt, fmtFecha, Fila, OpcionRadio, METODO_CONTEO_LABEL, RESOLUCION_ENTREGA, DestinoSelect, errorDestino } from './comun.jsx';
 import { confirmarAccion } from '../../utils/confirmaciones.js';
 
 const errorDe = (err, def) => err.response?.data?.message || def;
@@ -37,6 +37,7 @@ export function ResolverEntregaModal({ entrega, personas, onClose, onResuelta })
   const [ocurridoEn, setOcurridoEn] = useState('');
   const [personaId, setPersonaId] = useState(user?.id ?? null);
   const [destino, setDestino] = useState('');
+  const [destinoOtro, setDestinoOtro] = useState('');
   // Responsable por default: quien entregó, salvo que el último conteo lo haya hecho un admin en
   // persona (entonces no es seguro que la diferencia sea suya y se elige a mano).
   const [responsableId, setResponsableId] = useState(entrega.metodoConteoRecibido === 'ADMIN_PRESENCIAL' ? null : entrega.deUsuarioId ?? null);
@@ -50,7 +51,8 @@ export function ResolverEntregaModal({ entrega, personas, onClose, onResuelta })
     if (esFaltante && !responsableId) { notify('Indica quién es responsable del faltante', 'error'); return; }
     if (resolucion === 'RETIRO_NO_REGISTRADO') {
       if (!monto || Number(monto) <= 0) { notify('Captura el monto retirado', 'error'); return; }
-      if (!destino) { notify('Indica el destino del dinero', 'error'); return; }
+      const errDestino = errorDestino(destino, destinoOtro);
+      if (errDestino) { notify(errDestino, 'error'); return; }
     }
     if (!nota.trim()) { notify('La nota es obligatoria', 'error'); return; }
     const msg = esFaltante
@@ -65,6 +67,7 @@ export function ResolverEntregaModal({ entrega, personas, onClose, onResuelta })
         responsableId: esFaltante ? responsableId : null,
         ...(resolucion === 'RETIRO_NO_REGISTRADO' && {
           monto: Number(monto), personaId, destino, ocurridoEn: ocurridoEn ? `${ocurridoEn}:00` : null,
+          destinoOtro: destino === 'OTRO' ? destinoOtro.trim() : null,
         }),
       });
       notify('Diferencia resuelta', 'success');
@@ -128,13 +131,7 @@ export function ResolverEntregaModal({ entrega, personas, onClose, onResuelta })
               <input type="datetime-local" className="input" value={ocurridoEn} onChange={(e) => setOcurridoEn(e.target.value)} />
             </div>
             <PersonaSelect label="¿Quién retiró?" personas={personas} value={personaId} onChange={setPersonaId} />
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Destino *</label>
-              <select className="input" value={destino} onChange={(e) => setDestino(e.target.value)}>
-                <option value="">Selecciona...</option>
-                {Object.entries(DESTINO_RETIRO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </div>
+            <DestinoSelect value={destino} onChange={setDestino} otro={destinoOtro} onOtroChange={setDestinoOtro} />
           </div>
         )}
 

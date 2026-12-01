@@ -180,7 +180,7 @@ export default function HorariosFijosAlumno({ alumnoId, alumnoNombre, telefono, 
                     }}>
                     Avisar que no vendrá
                   </button>
-                  <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => darDeBaja(h)}>
+                  <button type="button" className="btn-danger text-xs !px-3 !py-1.5" onClick={() => darDeBaja(h)}>
                     Dar de baja
                   </button>
                 </div>

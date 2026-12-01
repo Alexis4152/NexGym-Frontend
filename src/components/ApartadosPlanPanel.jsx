@@ -1,3 +1,5 @@
+import IconButton from './IconButton.jsx';
+import { EyeIcon, UserPlusIcon, XCircleIcon } from './icons.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as apartadosPlanApi from '../api/apartadosPlan';
@@ -133,14 +135,16 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
                 <td className="text-gray-600">{fmt(a.montoAnticipo)}</td>
                 <td className="text-gray-500">{new Date(a.solicitadoEn).toLocaleString()}</td>
                 <td><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_PLAN_COLOR[a.estado]}>{a.estado}</span></td>
-                <td className="text-right space-x-2 whitespace-nowrap">
-                  <button className="text-brand-600 hover:underline" onClick={() => verDetalle(a)}>Ver</button>
-                  {a.estado === 'PENDIENTE' && puedeConvertir && (
-                    <button className="text-emerald-600 hover:underline" onClick={() => setModalConvertir(a)}>Dar de alta</button>
-                  )}
-                  {a.estado === 'PENDIENTE' && puedeProcesar && (
-                    <button className="text-red-600 hover:underline" onClick={() => setModalCancelar(a)}>Cancelar</button>
-                  )}
+                <td className="text-right">
+                  <div className="inline-flex gap-1.5 justify-end">
+                    <IconButton icon={EyeIcon} label="Ver detalle" variant="primary" onClick={() => verDetalle(a)} />
+                    {a.estado === 'PENDIENTE' && puedeConvertir && (
+                      <IconButton icon={UserPlusIcon} label="Dar de alta" variant="success" onClick={() => setModalConvertir(a)} />
+                    )}
+                    {a.estado === 'PENDIENTE' && puedeProcesar && (
+                      <IconButton icon={XCircleIcon} label="Cancelar" variant="danger" onClick={() => setModalCancelar(a)} />
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

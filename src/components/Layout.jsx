@@ -7,6 +7,9 @@ import { useEscapeClose } from '../hooks/useEscapeClose.js';
 import { getApartadosPendientes } from '../api/apartados';
 import { contarSolicitudesArcoAbiertas } from '../api/arco';
 import NotificationBell from './NotificationBell.jsx';
+import AvisosEntrada from './AvisosEntrada.jsx';
+import { getCentroActual } from '../api/centros';
+import logoNexora from '../assets/logo.png';
 
 // Cada cuanto se revisan los apartados pendientes de la tienda en linea para el badge del
 // menu y el aviso de "nuevo apartado" (independiente del POLL de la campana).
@@ -38,7 +41,7 @@ function grupoDeRuta(pathname) {
 }
 
 export default function Layout() {
-  const { user, hasSection, isAdmin, isSuperAdmin, isPlatformActor, logout } = useAuth();
+  const { user, hasSection, hasPermiso, isAdmin, isSuperAdmin, isPlatformActor, logout, actingCentroId, actingSucursalId } = useAuth();
   // Sucursal ACTIVA: un Admin/Operativo con mas de una sucursal autorizada puede
   // cambiar sin cerrar sesion (seccion 17 del encargo); Dueno/SUPER_ADMIN tambien
   // puede fijar una concreta (p. ej. para abrir Caja), aunque no se les obligue.
@@ -54,6 +57,20 @@ export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   useEscapeClose(() => setMobileOpen(false));
   const { notify } = useNotify();
+
+  // Encabezado del menu (homologado con DemoPV): logo y nombre del centro en el que se trabaja
+  // (el elegido, si es un dueño multi-centro o el SUPER_ADMIN) y la sucursal activa. Se vuelve
+  // a pedir al cambiar de centro/sucursal y cuando se sube un logo nuevo (CentroInfo).
+  const [centroActual, setCentroActual] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const cargar = () => getCentroActual().then(({ data }) => { if (vivo) setCentroActual(data.data); }).catch(() => {});
+    cargar();
+    window.addEventListener('centro-actualizado', cargar);
+    return () => { vivo = false; window.removeEventListener('centro-actualizado', cargar); };
+  }, [actingCentroId, actingSucursalId, user?.id]);
+  const nombreCentro = centroActual?.nombre || user?.centroNombre || 'NexoraSport';
+  const logoCentro = centroActual?.logoUrl || logoNexora;
 
   // Apartados de la tienda en linea pendientes de atender: badge en "Apartados" y aviso
   // emergente cuando llega uno nuevo. Mismo publico que la notificacion (seccion TIENDA:
@@ -105,6 +122,8 @@ export default function Layout() {
   function isChildVisible(child) {
     if (child.requires === 'admin') return isAdmin;
     if (child.requires === 'superAdmin') return isSuperAdmin;
+    if (child.modulo === 'creditos' && !centroActual?.creditosActivo) return false;
+    if (child.permiso && !isSuperAdmin && !hasPermiso(child.permiso)) return false;
     if (child.section) return hasSection(child.section);
     return true;
   }
@@ -142,18 +161,42 @@ export default function Layout() {
   function renderSidebarBody(isCollapsed, onNavigate) {
     return (
       <>
-        <div className="p-5 border-b border-[var(--brand-sidebar-border)] flex items-start justify-between gap-2 overflow-hidden">
+        <div className="p-5 border-b border-[var(--brand-sidebar-border)] overflow-hidden">
           {isCollapsed ? (
-            <div className="w-9 h-9 rounded-full mx-auto bg-brand-600/30 text-brand-200 flex items-center justify-center font-bold text-sm shrink-0">
-              {(user?.centroNombre || 'NS').slice(0, 2).toUpperCase()}
-            </div>
+            <img src={logoCentro} alt={nombreCentro} title={nombreCentro}
+              className="w-10 h-10 rounded-full mx-auto object-cover bg-white shadow-[0_0_12px_rgb(var(--brand-500)/0.5)]" />
           ) : (
-            <div className="min-w-0">
-              <p className="font-bold text-white text-lg leading-tight whitespace-nowrap">NexoraSport</p>
-              <p className="text-xs text-slate-400 truncate">{user?.centroNombre || 'Plataforma'}</p>
-            </div>
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img src={logoCentro} alt={nombreCentro}
+                    className="w-11 h-11 rounded-full shrink-0 object-cover bg-white shadow-[0_0_12px_rgb(var(--brand-500)/0.5)]" />
+                  <p className="font-bold text-white text-base leading-tight line-clamp-2">{nombreCentro}</p>
+                </div>
+                {(hasSection('NOTIFICACIONES') || isSuperAdmin) && <NotificationBell />}
+              </div>
+              <p className="text-xs text-brand-200/80 mt-2 truncate">{user?.nombre}</p>
+              {(centroActual?.sucursalNombre || mostrarCambiarSucursal) && (
+                <p className="text-xs text-slate-400 truncate">🏢 {centroActual?.sucursalNombre || 'Todas las sucursales'}</p>
+              )}
+              {/* Dueño multi-centro / SUPER_ADMIN y quien maneja varias sucursales: cambiar sin
+                  cerrar sesion, como "Cambiar tienda" en DemoPV. */}
+              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
+                {isPlatformActor && (
+                  <button type="button" onClick={() => { navigate('/select-centro'); onNavigate?.(); }}
+                    className="text-xs text-brand-200 hover:text-white underline underline-offset-2 whitespace-nowrap">
+                    🔁 Cambiar centro
+                  </button>
+                )}
+                {mostrarCambiarSucursal && (
+                  <button type="button" onClick={() => { navigate('/select-sucursal'); onNavigate?.(); }}
+                    className="text-xs text-brand-200 hover:text-white underline underline-offset-2 whitespace-nowrap">
+                    🔁 Cambiar sucursal
+                  </button>
+                )}
+              </div>
+            </>
           )}
-          {!isCollapsed && (hasSection('NOTIFICACIONES') || isSuperAdmin) && <NotificationBell />}
         </div>
 
         <nav className="flex-1 overflow-y-auto overflow-x-hidden py-3 px-3 space-y-1">
@@ -232,30 +275,18 @@ export default function Layout() {
               </div>
             );
           })}
-          {isPlatformActor && (
-            <NavLink
-              to="/select-centro" title={isCollapsed ? 'Cambiar centro' : undefined} onClick={onNavigate}
-              className={({ isActive }) =>
-                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ' +
-                (isCollapsed ? 'justify-center' : '') + ' ' +
-                (isActive ? 'bg-brand-600/20 text-brand-200' : 'text-slate-400 hover:bg-white/5 hover:text-white')
-              }
-            >
+          {/* Con el menu colapsado no hay encabezado con texto: los accesos para cambiar de
+              centro/sucursal quedan aqui como iconos. */}
+          {isCollapsed && isPlatformActor && (
+            <NavLink to="/select-centro" title="Cambiar centro" onClick={onNavigate}
+              className="flex items-center justify-center px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:bg-white/5 hover:text-white">
               <span>🔀</span>
-              {!isCollapsed && <span className="whitespace-nowrap">Cambiar centro</span>}
             </NavLink>
           )}
-          {mostrarCambiarSucursal && (
-            <NavLink
-              to="/select-sucursal" title={isCollapsed ? 'Cambiar sucursal' : undefined} onClick={onNavigate}
-              className={({ isActive }) =>
-                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ' +
-                (isCollapsed ? 'justify-center' : '') + ' ' +
-                (isActive ? 'bg-brand-600/20 text-brand-200' : 'text-slate-400 hover:bg-white/5 hover:text-white')
-              }
-            >
+          {isCollapsed && mostrarCambiarSucursal && (
+            <NavLink to="/select-sucursal" title="Cambiar sucursal" onClick={onNavigate}
+              className="flex items-center justify-center px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:bg-white/5 hover:text-white">
               <span>🏢</span>
-              {!isCollapsed && <span className="whitespace-nowrap">Cambiar sucursal</span>}
             </NavLink>
           )}
         </nav>
@@ -314,11 +345,13 @@ export default function Layout() {
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="lg:hidden flex items-center gap-3 bg-white border-b border-gray-200 px-4 py-3 shrink-0">
           <button onClick={() => setMobileOpen(true)} className="p-2 -ml-2 text-gray-600" aria-label="Abrir menu">☰</button>
-          <span className="font-semibold text-gray-800 truncate">{user?.centroNombre || 'NexoraSport'}</span>
+          <img src={logoCentro} alt="" className="w-8 h-8 rounded-full object-cover bg-white border border-gray-200 shrink-0" />
+          <span className="font-semibold text-gray-800 truncate">{nombreCentro}</span>
         </header>
         <main ref={mainRef} className="flex-1 overflow-y-auto p-6">
           <Outlet />
         </main>
+        {hasSection('ASISTENCIA') && <AvisosEntrada />}
       </div>
     </div>
   );

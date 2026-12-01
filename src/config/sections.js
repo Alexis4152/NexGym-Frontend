@@ -36,6 +36,8 @@ export const NAV_GROUPS = [
       { code: 'PUNTO_VENTA', label: 'Punto de venta', path: '/punto-venta', section: 'TIENDA' },
       { code: 'VENTAS', label: 'Ventas', path: '/ventas', section: 'TIENDA' },
       { code: 'APARTADOS', label: 'Apartados', path: '/apartados', section: 'TIENDA' },
+      // Solo si el centro activo el modulo (Configuracion del centro) y con permiso CREDITOS_VER.
+      { code: 'CREDITOS', label: 'Créditos', path: '/creditos', section: 'TIENDA', permiso: 'CREDITOS_VER', modulo: 'creditos' },
       { code: 'CATALOGO_PUBLICO', label: 'Catálogo público', path: '/catalogo-publico', section: 'TIENDA' },
     ],
   },
@@ -52,6 +54,7 @@ export const NAV_GROUPS = [
       { code: 'ALUMNOS', label: 'Alumnos', path: '/alumnos', section: 'ALUMNOS' },
       { code: 'CLASES', label: 'Clases y horarios', path: '/clases', section: 'CLASES' },
       { code: 'ASISTENCIA', label: 'Asistencia', path: '/asistencia', section: 'ASISTENCIA' },
+      { code: 'DISPOSITIVOS_ACCESO', label: 'Pantalla de acceso', path: '/dispositivos-acceso', requires: 'admin' },
       { code: 'INSTRUCTORES', label: 'Instructores', path: '/instructores', section: 'INSTRUCTORES' },
       { code: 'DISCIPLINAS', label: 'Disciplinas', path: '/disciplinas', section: 'DISCIPLINAS' },
       // Instalaciones (Lugar) sigue viviendo bajo Seccion=CLASES en el backend

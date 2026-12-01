@@ -6,8 +6,8 @@ export const createCategoriaInventario = (data) => api.post('/inventario/categor
 export const listArticulos = (q = '', page = 0, size = 20, categoriaId = '', soloStockBajo = false, sucursalId = '') =>
   api.get('/inventario/articulos', { params: { q: q || undefined, categoriaId: categoriaId || undefined, soloStockBajo, sucursalId: sucursalId || undefined, page, size } });
 export const listStockBajo = (sucursalId = '') => api.get('/inventario/articulos/stock-bajo', { params: { sucursalId: sucursalId || undefined } });
-export const buscarArticuloPorCodigoBarras = (codigo) =>
-  api.get(`/inventario/articulos/por-codigo/${encodeURIComponent(codigo)}`);
+export const buscarArticuloPorCodigoBarras = (codigo, sucursalId = '') =>
+  api.get(`/inventario/articulos/por-codigo/${encodeURIComponent(codigo)}`, { params: { sucursalId: sucursalId || undefined } });
 export const buscarEnOtrasSucursales = (q) =>
   api.get('/inventario/articulos/otras-sucursales', { params: { q } });
 export const createArticulo = (data) => api.post('/inventario/articulos', data);

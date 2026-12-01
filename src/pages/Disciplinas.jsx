@@ -4,7 +4,17 @@ import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
 import { confirmarGuardado } from '../utils/confirmaciones.js';
 
-const emptyForm = { nombre: '', descripcion: '', icono: '', color: '#1c6690', modalidad: 'CLASES', limiteAlumnos: '', requiereInstalacion: true };
+const emptyForm = {
+  nombre: '', descripcion: '', icono: '', color: '#1c6690', modalidad: 'CLASES', limiteAlumnos: '', requiereInstalacion: true,
+  accesoLibre24h: true, accesoLibreApertura: '06:00', accesoLibreCierre: '22:00',
+};
+const MODALIDADES = [
+  { value: 'CLASES', titulo: 'Por clases', texto: 'Solo en sus clases, con horario e instructor (box, spinning…).' },
+  { value: 'ACCESO_LIBRE', titulo: 'Acceso libre', texto: 'Entran cuando quieran dentro de su horario (gym, cardio). No lleva clases.' },
+  { value: 'MIXTA', titulo: 'Acceso libre y clases', texto: 'Las dos: cada plan decide si da acceso libre o es por clases.' },
+];
+const ETIQUETA_MODALIDAD = { CLASES: 'Por clases', ACCESO_LIBRE: 'Acceso libre', MIXTA: 'Acceso libre y clases' };
+const hhmm = (t) => (t ? String(t).slice(0, 5) : '');
 
 // Set curado para elegir de un vistazo; el campo de texto de al lado sigue libre por
 // si quieren pegar otro emoji distinto (ej. desde el selector de emoji del sistema).
@@ -44,6 +54,9 @@ export default function Disciplinas() {
       modalidad: d.modalidad,
       limiteAlumnos: d.limiteAlumnos ?? '',
       requiereInstalacion: d.requiereInstalacion ?? true,
+      accesoLibre24h: d.accesoLibre24h ?? true,
+      accesoLibreApertura: hhmm(d.accesoLibreApertura) || '06:00',
+      accesoLibreCierre: hhmm(d.accesoLibreCierre) || '22:00',
     });
     setErrors({});
     setModal({ editing: d.id });
@@ -52,6 +65,10 @@ export default function Disciplinas() {
   function validate() {
     const e = {};
     if (!form.nombre.trim()) e.nombre = 'El nombre es obligatorio';
+    if (form.modalidad !== 'CLASES' && !form.accesoLibre24h) {
+      if (!form.accesoLibreApertura || !form.accesoLibreCierre) e.horario = 'Indica a qué hora abre y cierra';
+      else if (form.accesoLibreApertura === form.accesoLibreCierre) e.horario = 'La apertura y el cierre no pueden ser iguales (para todo el día elige 24 horas)';
+    }
     return e;
   }
 
@@ -62,7 +79,14 @@ export default function Disciplinas() {
       setErrors(e);
       return;
     }
-    const payload = { ...form, limiteAlumnos: form.limiteAlumnos ? Number(form.limiteAlumnos) : null };
+    const libre = form.modalidad !== 'CLASES';
+    const payload = {
+      ...form,
+      limiteAlumnos: form.limiteAlumnos ? Number(form.limiteAlumnos) : null,
+      accesoLibre24h: !libre || form.accesoLibre24h,
+      accesoLibreApertura: libre && !form.accesoLibre24h ? form.accesoLibreApertura : null,
+      accesoLibreCierre: libre && !form.accesoLibre24h ? form.accesoLibreCierre : null,
+    };
     if (!(await confirmarGuardado(confirmDialog, { editando: !!modal.editing, que: 'la disciplina', nombre: form.nombre }))) return;
     try {
       if (modal.editing) {
@@ -76,6 +100,7 @@ export default function Disciplinas() {
       load();
     } catch (err) {
       setErrors(err.response?.data?.data || {});
+      if (!err.response?.data?.data) notify(err.response?.data?.message || 'No se pudo guardar la disciplina', 'error');
     }
   }
 
@@ -105,7 +130,8 @@ export default function Disciplinas() {
             </div>
             <p className="text-xs text-gray-500 mb-2">{d.descripcion}</p>
             <p className="text-xs text-gray-400 mb-3">
-              {d.modalidad === 'CLASES' ? 'Por clases' : 'Acceso libre'}
+              {ETIQUETA_MODALIDAD[d.modalidad] || d.modalidad}
+              {d.modalidad !== 'CLASES' && ` · acceso ${d.horarioAccesoLibre === '24 horas' ? 'las 24 horas' : `de ${d.horarioAccesoLibre}`}`}
               {d.limiteAlumnos ? ` · limite ${d.limiteAlumnos} alumnos` : ''}
               {d.requiereInstalacion ? ' · requiere instalacion' : ' · sin instalacion especifica'}
             </p>
@@ -181,28 +207,59 @@ export default function Disciplinas() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Modalidad</label>
-                <select
-                  className="input"
-                  value={form.modalidad}
-                  onChange={(e) => setForm({ ...form, modalidad: e.target.value })}
-                >
-                  <option value="CLASES">Por clases</option>
-                  <option value="ACCESO_LIBRE">Acceso libre</option>
-                </select>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">¿Cómo se usa?</label>
+              <div className="space-y-2">
+                {MODALIDADES.map((m) => (
+                  <label key={m.value} className={'flex gap-3 items-start p-3 rounded-lg cursor-pointer ' + (form.modalidad === m.value ? 'border-2 border-brand-500 bg-brand-50' : 'border border-gray-200')}>
+                    <input type="radio" name="modalidad" className="mt-1" checked={form.modalidad === m.value}
+                      onChange={() => setForm({ ...form, modalidad: m.value })} />
+                    <span>
+                      <span className="block font-semibold text-sm text-gray-800">{m.titulo}</span>
+                      <span className="block text-xs text-gray-500">{m.texto}</span>
+                    </span>
+                  </label>
+                ))}
               </div>
+            </div>
+            {form.modalidad !== 'CLASES' && (
+              <div className="rounded-lg bg-gray-50 border border-gray-200 p-3 space-y-2">
+                <p className="text-sm font-medium text-gray-700">Horario del acceso libre</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setForm({ ...form, accesoLibre24h: true })}
+                    className={'px-3 py-1.5 rounded-lg text-sm font-semibold border-2 ' + (form.accesoLibre24h ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200')}>
+                    Abierto 24 horas
+                  </button>
+                  <button type="button" onClick={() => setForm({ ...form, accesoLibre24h: false })}
+                    className={'px-3 py-1.5 rounded-lg text-sm font-semibold border-2 ' + (!form.accesoLibre24h ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200')}>
+                    Horario específico
+                  </button>
+                </div>
+                {!form.accesoLibre24h && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-gray-600">De</span>
+                    <input type="time" className="input w-32" value={form.accesoLibreApertura} onChange={(e) => setForm({ ...form, accesoLibreApertura: e.target.value })} />
+                    <span className="text-gray-600">a</span>
+                    <input type="time" className="input w-32" value={form.accesoLibreCierre} onChange={(e) => setForm({ ...form, accesoLibreCierre: e.target.value })} />
+                  </div>
+                )}
+                {errors.horario && <p className="text-xs text-red-600">{errors.horario}</p>}
+                <p className="text-xs text-gray-400">
+                  Fuera de este horario no se registra la entrada de acceso libre. Si cierra después de medianoche (p. ej. 18:00 a 02:00) también funciona.
+                </p>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Limite de alumnos</label>
                 <input min="1" max="2147483647"
                   className="input"
                   type="number"
-                  min="0"
                   value={form.limiteAlumnos}
                   onChange={(e) => setForm({ ...form, limiteAlumnos: e.target.value })}
                 />
               </div>
+              <div />
             </div>
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input

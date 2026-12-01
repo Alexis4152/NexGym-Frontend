@@ -1,3 +1,5 @@
+import IconButton from '../../components/IconButton.jsx';
+import { EyeIcon, ScaleIcon } from '../../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as cortesCajaApi from '../../api/cortesCaja';
 import * as sucursalesApi from '../../api/sucursales';
@@ -6,9 +8,10 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import Modal from '../../components/Modal.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import {
-  fmt, fmtFecha, Fila, ListaMovimientos, EstadoBadge, Diferencia, METODO_CONTEO_LABEL, RESOLUCION_ENTREGA, RESOLUCION_ARQUEO,
+  fmt, fmtFecha, Fila, EstadoBadge, Diferencia, METODO_CONTEO_LABEL, RESOLUCION_ENTREGA, RESOLUCION_ARQUEO,
 } from './comun.jsx';
 import { ResolverArqueoModal } from './resoluciones.jsx';
+import MovimientosTurno from './MovimientosTurno.jsx';
 
 const ESTADO_COLOR = { ABIERTO: 'bg-emerald-100 text-emerald-700', CERRADO: 'bg-gray-100 text-gray-600' };
 const emptyFiltros = { desde: '', hasta: '', estado: '', usuarioId: '', sucursalId: '' };
@@ -135,12 +138,12 @@ export default function HistorialTab({ onCambio }) {
                   <div className="flex flex-wrap items-center gap-1.5">
                     {c.estadoArqueo ? <EstadoBadge estado={c.estadoArqueo} /> : <span className="text-gray-300">—</span>}
                     {esAdmin && c.estadoArqueo === 'DIFERENCIA' && (
-                      <button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => abrirResolver(c)}>Resolver</button>
+                      <IconButton icon={ScaleIcon} label="Resolver diferencia" variant="warning" onClick={() => abrirResolver(c)} />
                     )}
                   </div>
                 </td>
                 <td><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[c.estado]}>{c.estado}</span></td>
-                <td className="text-right"><button className="text-brand-600 hover:underline" onClick={() => verDetalle(c)}>Ver</button></td>
+                <td className="text-right"><IconButton icon={EyeIcon} label="Ver detalle" variant="primary" onClick={() => verDetalle(c)} /></td>
               </tr>
             ))}
             {historial.content.length === 0 && (
@@ -152,7 +155,7 @@ export default function HistorialTab({ onCambio }) {
       </div>
 
       {detalle && (
-        <Modal title={`Corte #${detalle.id}`} onClose={() => setDetalle(null)} wide>
+        <Modal title={`Corte #${detalle.id}`} onClose={() => setDetalle(null)} wide="xl">
           <div className="grid md:grid-cols-2 gap-4 text-sm">
             <div className="space-y-1">
               <Fila label="Cajero">{detalle.usuarioNombre}</Fila>
@@ -175,7 +178,7 @@ export default function HistorialTab({ onCambio }) {
                 </p>
               )}
               {detalle.recibidos?.length > 0 && (
-                <div><p className="text-xs font-medium text-gray-600">Movimientos con la caja cerrada que recibió:</p><ListaMovimientos movimientos={detalle.recibidos} /></div>
+                <p className="text-xs text-gray-500">Lo registrado con la caja cerrada antes de abrir aparece en los movimientos como «Antes de abrir».</p>
               )}
 
               {detalle.estado === 'CERRADO' && (
@@ -204,7 +207,16 @@ export default function HistorialTab({ onCambio }) {
               <Fila label="Tarjeta">{fmt(detalle.ventasTarjeta)}</Fila>
               <Fila label="Transferencia">{fmt(detalle.ventasTransferencia)}</Fila>
               <Fila label={`Total (${detalle.totalTransacciones})`} fuerte>{fmt(detalle.totalVentas)}</Fila>
+              {Number(detalle.ventasCredito) > 0 && <Fila label="A crédito (fiado)">{fmt(detalle.ventasCredito)}</Fila>}
               {detalle.canceladas > 0 && <Fila label={`Canceladas (${detalle.canceladas})`} tono="text-red-600">{fmt(detalle.totalCancelado)}</Fila>}
+              {(Number(detalle.abonosCreditoEfectivo) > 0 || Number(detalle.abonosCreditoTarjeta) > 0 || Number(detalle.abonosCreditoTransferencia) > 0) && (
+                <>
+                  <h4 className="font-semibold text-gray-800 pt-3">Abonos de crédito</h4>
+                  <Fila label="Efectivo">{fmt(detalle.abonosCreditoEfectivo)}</Fila>
+                  <Fila label="Tarjeta">{fmt(detalle.abonosCreditoTarjeta)}</Fila>
+                  <Fila label="Transferencia">{fmt(detalle.abonosCreditoTransferencia)}</Fila>
+                </>
+              )}
 
               <h4 className="font-semibold text-gray-800 pt-3">Membresías</h4>
               <Fila label="Efectivo">{fmt(detalle.membresiasEfectivo)}</Fila>
@@ -212,9 +224,22 @@ export default function HistorialTab({ onCambio }) {
               <Fila label="Transferencia">{fmt(detalle.membresiasTransferencia)}</Fila>
               {detalle.pagosMembresia != null && <Fila label="Pagos">{detalle.pagosMembresia}</Fila>}
 
-              <h4 className="font-semibold text-gray-800 pt-3">Movimientos de efectivo</h4>
-              <ListaMovimientos movimientos={detalle.movimientos} />
+              {detalle.estado === 'CERRADO' && (
+                <>
+                  <h4 className="font-semibold text-gray-800 pt-3">Efectivo en caja</h4>
+                  <Fila label="Fondo inicial">{fmt(detalle.montoInicial)}</Fila>
+                  <Fila label="Entradas">+{fmt(detalle.totalEntradas)}</Fila>
+                  <Fila label="Gastos">−{fmt(detalle.gastos)}</Fila>
+                  <Fila label="Retiros">−{fmt(detalle.totalRetiros)}</Fila>
+                  {Number(detalle.totalReembolsos) > 0 && <Fila label="Reembolsos pagados">−{fmt(detalle.totalReembolsos)}</Fila>}
+                  {Number(detalle.totalPrestamosSalida) > 0 && <Fila label="Préstamos a otras cajas">−{fmt(detalle.totalPrestamosSalida)}</Fila>}
+                  {Number(detalle.totalDevoluciones) > 0 && <Fila label="Devoluciones">−{fmt(detalle.totalDevoluciones)}</Fila>}
+                </>
+              )}
             </div>
+          </div>
+          <div className="mt-4">
+            <MovimientosTurno corteId={detalle.id} movimientos={detalle.movimientos} recibidos={detalle.recibidos} />
           </div>
         </Modal>
       )}

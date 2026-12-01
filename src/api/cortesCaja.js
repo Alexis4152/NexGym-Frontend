@@ -19,6 +19,10 @@ export const contarArqueosSinResolver = () => api.get('/cortes-caja/arqueos/sin-
 export const forzarCierreCorte = (id, data) => api.post(`/cortes-caja/${id}/forzar-cierre`, data);
 export const listMovimientosCorte = (id) => api.get(`/cortes-caja/${id}/movimientos`);
 export const listMovimientosRecibidos = (id) => api.get(`/cortes-caja/${id}/movimientos-recibidos`);
+// Ventas y pagos de membresia cancelados del turno, con quien los cancelo
+export const listCancelacionesCorte = (id) => api.get(`/cortes-caja/${id}/cancelaciones`);
+// Productos de una venta cancelada que aparece en el corte
+export const listProductosCancelados = (corteId, ventaId) => api.get(`/cortes-caja/${corteId}/ventas/${ventaId}/productos`);
 export const registrarMovimientoCorte = (id, data) => api.post(`/cortes-caja/${id}/movimientos`, data);
 export const subirComprobanteCorte = (file) => {
   const fd = new FormData();

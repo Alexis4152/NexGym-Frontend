@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { EyeIcon, PrinterIcon, XCircleIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as ventasApi from '../api/ventas';
 import * as cortesCajaApi from '../api/cortesCaja';
@@ -191,12 +193,14 @@ export default function Ventas() {
                 <td className="text-gray-600">{v.metodoPago}</td>
                 <td className="text-gray-600">${Number(v.total).toFixed(2)}</td>
                 <td><span className={'px-2 py-0.5 rounded-full text-xs ' + (ESTADO_COLOR[v.estado] || 'bg-gray-100 text-gray-600')}>{v.estado}</span></td>
-                <td className="text-right space-x-2 whitespace-nowrap">
-                  <button className="text-brand-600 hover:underline" onClick={() => verDetalle(v)}>Ver</button>
-                  <button className="text-gray-600 hover:underline" onClick={() => reimprimir(v.id)}>🖨️ Reimprimir</button>
-                  {v.estado === 'COMPLETADA' && hasPermiso('VENTAS_CANCELAR') && (
-                    <button className="text-red-600 hover:underline" onClick={() => cancelar(v)}>Cancelar</button>
-                  )}
+                <td className="text-right">
+                  <div className="inline-flex gap-1.5 justify-end">
+                    <IconButton icon={EyeIcon} label="Ver detalle" variant="primary" onClick={() => verDetalle(v)} />
+                    <IconButton icon={PrinterIcon} label="Reimprimir ticket" onClick={() => reimprimir(v.id)} />
+                    {v.estado === 'COMPLETADA' && hasPermiso('VENTAS_CANCELAR') && (
+                      <IconButton icon={XCircleIcon} label="Cancelar venta" variant="danger" onClick={() => cancelar(v)} />
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

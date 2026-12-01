@@ -1,3 +1,5 @@
+import IconButton from '../../components/IconButton.jsx';
+import { DollarIcon } from '../../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as faltantesApi from '../../api/faltantes';
 import * as cajasApi from '../../api/cajasRegistradoras';
@@ -6,6 +8,7 @@ import Modal from '../../components/Modal.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import { fmt, fmtFecha, Fila, SubirComprobante, METODO_PAGO_FALTANTE, cortesAbiertosDe } from './comun.jsx';
 import { confirmarAccion } from '../../utils/confirmaciones.js';
+import { comprobanteSeguro } from '../../utils/comprobantes.js';
 
 const vacio = { content: [], totalPages: 0, totalElements: 0 };
 
@@ -83,7 +86,7 @@ export default function FaltantesTab({ onCambio }) {
                       </>
                     )}
                     {Number(f.abonado) > 0 && (
-                      <button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => setHistorial(f)}>Ver pagos</button>
+                      <IconButton icon={DollarIcon} label="Ver pagos" variant="primary" onClick={() => setHistorial(f)} />
                     )}
                   </div>
                 </td>
@@ -222,7 +225,7 @@ function PagosFaltanteModal({ faltante, onClose }) {
               <span>
                 <span className="block font-medium text-gray-800">{METODO_PAGO_FALTANTE[p.metodo]}{p.corteId ? ` · corte #${p.corteId}` : ''}</span>
                 <span className="block text-xs text-gray-500">{fmtFecha(p.createdAt)} · registró {p.registradoPorNombre || '—'}{p.referencia ? ` · ref. ${p.referencia}` : ''}</span>
-                {p.comprobanteUrl && <a className="text-xs text-brand-600 hover:underline" href={p.comprobanteUrl} target="_blank" rel="noopener noreferrer">Ver comprobante</a>}
+                {comprobanteSeguro(p.comprobanteUrl) && <a className="text-xs text-brand-600 hover:underline" href={comprobanteSeguro(p.comprobanteUrl)} target="_blank" rel="noopener noreferrer">Ver comprobante</a>}
               </span>
               <span className="font-semibold text-emerald-700">{fmt(p.monto)}</span>
             </li>

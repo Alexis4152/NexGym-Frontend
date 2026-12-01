@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { PencilIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as alumnosApi from '../api/alumnos';
@@ -204,17 +206,13 @@ export default function Alumnos() {
                   <span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[a.estado]}>{ESTADO_LABEL[a.estado]}</span>
                 </td>
                 <td className="text-gray-500">{a.fechaIngreso}</td>
-                <td className="text-right space-x-2">
-                  {puedeEditar && (
-                    <button className="text-brand-600 hover:underline" onClick={() => openEdit(a)}>
-                      Editar
-                    </button>
-                  )}
-                  {puedeDarBaja && a.estado === 'ACTIVO' && (
-                    <button className="text-red-600 hover:underline" onClick={() => handleDeactivate(a)}>
-                      Baja
-                    </button>
-                  )}
+                <td className="text-right">
+                  <div className="inline-flex gap-1.5 justify-end">
+                    {puedeEditar && <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEdit(a)} />}
+                    {puedeDarBaja && a.estado === 'ACTIVO' && (
+                      <IconButton icon={ArchiveIcon} label="Dar de baja" variant="danger" onClick={() => handleDeactivate(a)} />
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

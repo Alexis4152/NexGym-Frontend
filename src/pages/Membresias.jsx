@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { EyeIcon, XCircleIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import * as membresiasApi from '../api/membresias';
@@ -158,13 +160,16 @@ export default function Membresias() {
                       ))}
                     </div>
                   </td>
-                  <td className="text-right space-x-2">
-                    <Link to={`/alumnos/${m.alumnoId}`} className="text-brand-600 hover:underline">Ver</Link>
-                    {m.estado !== 'CANCELADA' && (
-                      <button className="text-red-600 hover:underline" onClick={() => setModalMotivo({ id: m.id, motivo: '' })}>
-                        Cancelar
-                      </button>
-                    )}
+                  <td className="text-right">
+                    <div className="inline-flex gap-1.5 justify-end">
+                      <Link to={`/alumnos/${m.alumnoId}`} title="Ver alumno" aria-label="Ver alumno"
+                        className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-lg border border-brand-200 text-brand-600 hover:bg-brand-50">
+                        <EyeIcon className="w-4 h-4" />
+                      </Link>
+                      {m.estado !== 'CANCELADA' && (
+                        <IconButton icon={XCircleIcon} label="Cancelar membresía" variant="danger" onClick={() => setModalMotivo({ id: m.id, motivo: '' })} />
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

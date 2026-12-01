@@ -1,9 +1,14 @@
+import IconButton from '../../components/IconButton.jsx';
+import { PencilIcon } from '../../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as cajasApi from '../../api/cajasRegistradoras';
 import * as sucursalesApi from '../../api/sucursales';
 import { useNotify } from '../../context/NotifyContext.jsx';
 import Pagination from '../../components/Pagination.jsx';
-import { fmt, fmtFecha, ListaMovimientos, EstadoBadge, METODO_CONTEO_LABEL, RESOLUCION_ENTREGA } from './comun.jsx';
+import * as cortesCajaApi from '../../api/cortesCaja';
+import Modal from '../../components/Modal.jsx';
+import { fmt, fmtFecha, Fila, ListaMovimientos, EstadoBadge, METODO_CONTEO_LABEL, RESOLUCION_ENTREGA } from './comun.jsx';
+import MovimientosTurno from './MovimientosTurno.jsx';
 import { ForzarCierreModal, MovimientoCajaCerradaModal, CajaFormModal } from './modales.jsx';
 import { ResolverEntregaModal } from './resoluciones.jsx';
 import { confirmarAccion } from '../../utils/confirmaciones.js';
@@ -25,6 +30,20 @@ export default function CajasTab({ onCambio }) {
   const [movCerrada, setMovCerrada] = useState(null); // { caja, tipo }
   const [editar, setEditar] = useState(null); // caja | 'nueva'
   const [resolver, setResolver] = useState(null);
+  const [verTurno, setVerTurno] = useState(null); // { corte, resumen, movimientos, cajaNombre }
+
+  // Corte en curso de una caja: fondo, cobros y movimientos del turno (DemoPV#openCutDetail).
+  async function abrirTurno(c) {
+    try {
+      const id = c.corteAbierto.corteId;
+      const [{ data: d }, { data: r }, { data: m }] = await Promise.all([
+        cortesCajaApi.getCorteCaja(id), cortesCajaApi.getCorteCajaResumen(id), cortesCajaApi.listMovimientosCorte(id),
+      ]);
+      setVerTurno({ corte: d.data, resumen: r.data, movimientos: m.data, cajaNombre: c.nombre });
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudo cargar el turno', 'error');
+    }
+  }
 
   useEffect(() => {
     cargar();
@@ -83,7 +102,7 @@ export default function CajasTab({ onCambio }) {
                   : c.corteAbierto ? 'bg-emerald-100 text-emerald-700' : c.finDia ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700')}>
                   {!c.activo ? 'Inactiva' : c.corteAbierto ? 'En uso' : c.finDia ? 'Fin de día' : 'Cerrada'}
                 </span>
-                <button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => setEditar(c)}>Editar</button>
+                <IconButton icon={PencilIcon} label="Editar caja" variant="primary" onClick={() => setEditar(c)} />
               </div>
             </div>
 
@@ -94,6 +113,9 @@ export default function CajasTab({ onCambio }) {
                 {c.corteAbierto.efectivoEsperado != null && (
                   <p className="text-gray-700">Efectivo esperado: <strong>{fmt(c.corteAbierto.efectivoEsperado)}</strong></p>
                 )}
+                <button type="button" className="btn-secondary text-xs w-full mt-2" onClick={() => abrirTurno(c)}>
+                  Ver movimientos del turno
+                </button>
                 <button type="button" className="btn-danger text-xs w-full mt-2"
                   onClick={() => setForzar({ ...c.corteAbierto, cajaNombre: c.nombre })}>
                   Forzar cierre
@@ -129,7 +151,7 @@ export default function CajasTab({ onCambio }) {
                 {c.activo && (
                   <div className="flex gap-2 pt-2">
                     <button type="button" className="btn-secondary text-xs flex-1" disabled={!c.pendiente?.monto}
-                      onClick={() => setMovCerrada({ caja: c, tipo: 'RETIRO' })}>Retirar</button>
+                      onClick={() => setMovCerrada({ caja: c, tipo: 'RETIRO' })}>Retirar o gasto</button>
                     <button type="button" className="btn-secondary text-xs flex-1"
                       onClick={() => setMovCerrada({ caja: c, tipo: 'FONDO' })}>Agregar efectivo</button>
                   </div>
@@ -200,6 +222,28 @@ export default function CajasTab({ onCambio }) {
       {editar && (
         <CajaFormModal caja={editar === 'nueva' ? null : editar} sucursales={sucursales}
           onClose={() => setEditar(null)} onGuardado={() => { setEditar(null); despuesDeCambio(); }} />
+      )}
+      {verTurno && (
+        <Modal title={`${verTurno.cajaNombre} · corte #${verTurno.corte.id}`} onClose={() => setVerTurno(null)} wide="xl">
+          <div className="grid sm:grid-cols-3 gap-4 text-sm mb-4">
+            <div className="space-y-1">
+              <Fila label="Cajero">{verTurno.corte.usuarioNombre}</Fila>
+              <Fila label="Desde">{fmtFecha(verTurno.corte.abiertoEn)}</Fila>
+              <Fila label="Fondo inicial">{fmt(verTurno.resumen.montoInicial)}</Fila>
+            </div>
+            <div className="space-y-1">
+              <Fila label="Ventas en efectivo">+{fmt(verTurno.resumen.ventasEfectivo)}</Fila>
+              <Fila label="Membresías en efectivo">+{fmt(verTurno.resumen.membresiasEfectivo)}</Fila>
+              <Fila label="Entradas">+{fmt(verTurno.resumen.totalEntradas)}</Fila>
+            </div>
+            <div className="space-y-1">
+              <Fila label="Salidas">−{fmt(Number(verTurno.resumen.totalGastos) + Number(verTurno.resumen.totalRetiros)
+                + Number(verTurno.resumen.totalReembolsos) + Number(verTurno.resumen.totalPrestamosSalida) + Number(verTurno.resumen.totalDevoluciones ?? 0))}</Fila>
+              <Fila label="Efectivo esperado" fuerte>{fmt(verTurno.resumen.efectivoEsperado)}</Fila>
+            </div>
+          </div>
+          <MovimientosTurno corteId={verTurno.corte.id} movimientos={verTurno.movimientos} />
+        </Modal>
       )}
       {resolver && (
         <ResolverEntregaModal entrega={resolver} personas={personas} onClose={() => setResolver(null)}

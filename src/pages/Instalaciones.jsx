@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { PencilIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as disciplinasApi from '../api/disciplinas';
 import * as lugaresApi from '../api/lugares';
@@ -7,7 +9,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import { confirmarGuardado } from '../utils/confirmaciones.js';
 
-const emptyLugarForm = { sucursalId: '', nombre: '', direccion: '', notas: '', capacidadMaxima: '', disciplinaIds: [] };
+const emptyLugarForm = { sucursalId: '', nombre: '', usaDireccionSucursal: true, direccion: '', indicacion: '', notas: '', capacidadMaxima: '', disciplinaIds: [] };
 
 // Misma comparacion que LugarService#normalizar: sin mayusculas, acentos ni espacios de mas.
 const normalizar = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
@@ -43,7 +45,8 @@ export default function Instalaciones() {
 
   function openEditLugar(l) {
     setLugarForm({
-      sucursalId: l.sucursalId, nombre: l.nombre, direccion: l.direccion || '', notas: l.notas || '',
+      sucursalId: l.sucursalId, nombre: l.nombre, usaDireccionSucursal: l.usaDireccionSucursal ?? !l.direccion,
+      direccion: l.direccion || '', indicacion: l.indicacion || '', notas: l.notas || '',
       capacidadMaxima: l.capacidadMaxima ?? '', disciplinaIds: l.disciplinaIds ? [...l.disciplinaIds] : [],
     });
     setLugarErrors({});
@@ -70,9 +73,11 @@ export default function Instalaciones() {
     // Aviso inmediato con la lista ya cargada; el backend vuelve a validar (y es el que manda).
     const mismaSucursal = lugares.filter((l) => String(l.sucursalId) === String(lugarForm.sucursalId) && l.id !== modalLugar.editing);
     const nombreRepetido = mismaSucursal.find((l) => normalizar(l.nombre) === normalizar(lugarForm.nombre));
-    const direccionRepetida = normalizar(lugarForm.direccion)
-      && mismaSucursal.find((l) => normalizar(l.direccion) === normalizar(lugarForm.direccion));
+    // Con el domicilio de la sucursal varias instalaciones comparten direccion: ahi no aplica.
+    const direccionRepetida = !lugarForm.usaDireccionSucursal && normalizar(lugarForm.direccion)
+      && mismaSucursal.find((l) => !l.usaDireccionSucursal && normalizar(l.direccion) === normalizar(lugarForm.direccion));
     const errs = {};
+    if (!lugarForm.usaDireccionSucursal && !lugarForm.direccion.trim()) errs.direccion = 'Escribe la dirección o elige el domicilio de la sucursal';
     if (nombreRepetido) errs.nombre = `Ya existe la instalación "${nombreRepetido.nombre}" en esta sucursal. Usa un nombre diferente.`;
     if (direccionRepetida) errs.direccion = `La instalación "${direccionRepetida.nombre}" ya tiene esa dirección. Usa una dirección diferente.`;
     setLugarErrors(errs);
@@ -80,7 +85,12 @@ export default function Instalaciones() {
       notify(Object.values(errs)[0], 'error');
       return;
     }
-    const payload = { ...lugarForm, capacidadMaxima: lugarForm.capacidadMaxima ? Number(lugarForm.capacidadMaxima) : null };
+    const payload = {
+      ...lugarForm,
+      direccion: lugarForm.usaDireccionSucursal ? null : lugarForm.direccion.trim(),
+      indicacion: lugarForm.indicacion.trim() || null,
+      capacidadMaxima: lugarForm.capacidadMaxima ? Number(lugarForm.capacidadMaxima) : null,
+    };
     if (!(await confirmarGuardado(confirmDialog, { editando: !!modalLugar.editing, que: 'la instalación', nombre: lugarForm.nombre }))) return;
     try {
       if (modalLugar.editing) {
@@ -121,7 +131,7 @@ export default function Instalaciones() {
             <tr className="text-left text-gray-500 border-b border-gray-100">
               <th className="py-2">Nombre</th>
               {sucursales.length > 1 && <th>Sucursal</th>}
-              <th>Direccion</th>
+              <th>Ubicación</th>
               <th>Capacidad</th>
               <th>Disciplinas</th>
               {puedeAdministrar && <th></th>}
@@ -132,13 +142,18 @@ export default function Instalaciones() {
               <tr key={l.id} className="border-b border-gray-50">
                 <td className="py-2 font-medium text-gray-800">{l.nombre}</td>
                 {sucursales.length > 1 && <td className="text-gray-600">{l.sucursalNombre}</td>}
-                <td className="text-gray-600">{l.direccion || '-'}</td>
+                <td className="text-gray-600">
+                  {l.ubicacion || '-'}
+                  {l.usaDireccionSucursal && <span className="block text-[11px] text-gray-400">Domicilio de la sucursal</span>}
+                </td>
                 <td className="text-gray-500">{l.capacidadMaxima ?? 'Sin limite'}</td>
                 <td className="text-gray-500">{l.disciplinaNombres?.length ? l.disciplinaNombres.join(', ') : 'Todas'}</td>
                 {puedeAdministrar && (
-                  <td className="text-right space-x-2">
-                    <button className="text-brand-600 hover:underline" onClick={() => openEditLugar(l)}>Editar</button>
-                    <button className="text-red-600 hover:underline" onClick={() => handleDeactivateLugar(l)}>Desactivar</button>
+                  <td className="text-right">
+                    <div className="inline-flex gap-1.5 justify-end">
+                      <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEditLugar(l)} />
+                      <IconButton icon={ArchiveIcon} label="Desactivar" variant="danger" onClick={() => handleDeactivateLugar(l)} />
+                    </div>
                   </td>
                 )}
               </tr>
@@ -168,13 +183,46 @@ export default function Instalaciones() {
             )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-              <input maxLength={150} className="input" placeholder="Ej. Alberca A" value={lugarForm.nombre} onChange={(e) => setLugarForm({ ...lugarForm, nombre: e.target.value })} />
+              <input maxLength={150} className="input" placeholder="Ej. Ring de box" value={lugarForm.nombre} onChange={(e) => setLugarForm({ ...lugarForm, nombre: e.target.value })} />
+              <p className="text-xs text-gray-400 mt-1">Solo el nombre del espacio; dónde está se indica abajo.</p>
               {lugarErrors.nombre && <p className="text-xs text-red-600 mt-1">{lugarErrors.nombre}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Direccion</label>
-              <input maxLength={300} className="input" placeholder="Ej. Av. Reforma 123, Piso 2" value={lugarForm.direccion} onChange={(e) => setLugarForm({ ...lugarForm, direccion: e.target.value })} />
+              <label className="block text-sm font-medium text-gray-700 mb-1">¿Dónde está?</label>
+              {(() => {
+                const suc = sucursales.find((s) => String(s.id) === String(lugarForm.sucursalId));
+                return (
+                  <div className="space-y-2">
+                    <label className={'flex gap-3 items-start p-3 rounded-lg cursor-pointer ' + (lugarForm.usaDireccionSucursal ? 'border-2 border-brand-500 bg-brand-50' : 'border border-gray-200')}>
+                      <input type="radio" name="ubicacionLugar" className="mt-1" checked={lugarForm.usaDireccionSucursal}
+                        onChange={() => setLugarForm({ ...lugarForm, usaDireccionSucursal: true })} />
+                      <span>
+                        <span className="block font-semibold text-sm text-gray-800">En la sucursal{suc ? ` «${suc.nombre}»` : ''}</span>
+                        <span className="block text-xs text-gray-500">{suc ? (suc.direccion || 'La sucursal aún no tiene dirección capturada') : 'Elige primero la sucursal'}</span>
+                      </span>
+                    </label>
+                    <label className={'flex gap-3 items-start p-3 rounded-lg cursor-pointer ' + (!lugarForm.usaDireccionSucursal ? 'border-2 border-brand-500 bg-brand-50' : 'border border-gray-200')}>
+                      <input type="radio" name="ubicacionLugar" className="mt-1" checked={!lugarForm.usaDireccionSucursal}
+                        onChange={() => setLugarForm({ ...lugarForm, usaDireccionSucursal: false })} />
+                      <span className="flex-1">
+                        <span className="block font-semibold text-sm text-gray-800">En otra dirección</span>
+                        <span className="block text-xs text-gray-500">Otro edificio o local, fuera de la sucursal.</span>
+                        {!lugarForm.usaDireccionSucursal && (
+                          <input maxLength={300} className="input mt-2" placeholder="Ej. Av. Reforma 123" value={lugarForm.direccion}
+                            onChange={(e) => setLugarForm({ ...lugarForm, direccion: e.target.value })} />
+                        )}
+                      </span>
+                    </label>
+                  </div>
+                );
+              })()}
               {lugarErrors.direccion && <p className="text-xs text-red-600 mt-1">{lugarErrors.direccion}</p>}
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Indicación (opcional)</label>
+              <input maxLength={150} className="input" placeholder="Ej. Piso 3, al fondo del pasillo" value={lugarForm.indicacion}
+                onChange={(e) => setLugarForm({ ...lugarForm, indicacion: e.target.value })} />
+              <p className="text-xs text-gray-400 mt-1">Para ubicarlo dentro del lugar: piso, área, salón…</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Capacidad maxima (opcional)</label>

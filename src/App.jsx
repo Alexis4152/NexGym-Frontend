@@ -38,10 +38,13 @@ import Usuarios from './pages/Usuarios.jsx';
 import Roles from './pages/Roles.jsx';
 import Centros from './pages/Centros.jsx';
 import CentroInfo from './pages/CentroInfo.jsx';
+import Creditos from './pages/Creditos.jsx';
 import CorreoSistema from './pages/CorreoSistema.jsx';
 import ArcoSolicitud from './pages/ArcoSolicitud.jsx';
 import ArcoSeguimiento from './pages/ArcoSeguimiento.jsx';
 import MisClases from './pages/MisClases.jsx';
+import Kiosco from './pages/Kiosco.jsx';
+import DispositivosAcceso from './pages/DispositivosAcceso.jsx';
 import MisSolicitudesArco from './pages/MisSolicitudesArco.jsx';
 import SolicitudesArco from './pages/SolicitudesArco.jsx';
 import AvisoPrivacidad from './pages/AvisoPrivacidad.jsx';
@@ -59,6 +62,8 @@ export default function App() {
       <Route path="/tienda/:slug" element={<PublicApartar />} />
       {/* Enlace personal del alumno: ve sus clases y libera su lugar (el token es la credencial) */}
       <Route path="/mis-clases/:token" element={<MisClases />} />
+      {/* Pantalla de la entrada (modo kiosco): sin sesion, con token de dispositivo. */}
+      <Route path="/kiosco" element={<Kiosco />} />
       {/* Derechos ARCO: de la plataforma, sin centro ni sesion (el link del correo es la credencial) */}
       <Route path="/arco" element={<ArcoSolicitud />} />
       <Route path="/arco/seguimiento/:token" element={<ArcoSeguimiento />} />
@@ -127,11 +132,13 @@ export default function App() {
         <Route path="/instalaciones" element={<PrivateRoute section="CLASES"><Instalaciones /></PrivateRoute>} />
         <Route path="/disponibilidad" element={<PrivateRoute section="CLASES"><Disponibilidad /></PrivateRoute>} />
         <Route path="/asistencia" element={<PrivateRoute section="ASISTENCIA"><Asistencia /></PrivateRoute>} />
+        <Route path="/dispositivos-acceso" element={<PrivateRoute section="ASISTENCIA" adminOnly><DispositivosAcceso /></PrivateRoute>} />
 
         {/* Ventas y tienda (antes: pestañas dentro de /tienda) */}
         <Route path="/tienda" element={<PrivateRoute section="TIENDA"><Tienda /></PrivateRoute>} />
         <Route path="/punto-venta" element={<PrivateRoute section="TIENDA"><VentaPos /></PrivateRoute>} />
         <Route path="/ventas" element={<PrivateRoute section="TIENDA"><Ventas /></PrivateRoute>} />
+        <Route path="/creditos" element={<PrivateRoute section="TIENDA"><Creditos /></PrivateRoute>} />
         <Route path="/apartados" element={<PrivateRoute section={['TIENDA', 'MEMBRESIAS']}><Apartados /></PrivateRoute>} />
         <Route path="/catalogo-publico" element={<PrivateRoute section="TIENDA"><CatalogoPublico /></PrivateRoute>} />
 

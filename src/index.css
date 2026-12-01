@@ -54,3 +54,39 @@
   background-color: rgb(var(--brand-300));
   border-radius: 999px;
 }
+
+/* ---- Pantalla de acceso (kiosco): animaciones suaves, pensadas para verse de lejos ---- */
+@keyframes kiosco-escaneo {
+  0%, 100% { transform: translateY(0); opacity: 0.9; }
+  50% { transform: translateY(var(--kiosco-recorrido, 220px)); opacity: 1; }
+}
+@keyframes kiosco-aparecer {
+  0% { transform: scale(0.85); opacity: 0; }
+  60% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes kiosco-subir {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes kiosco-progreso {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@keyframes kiosco-halo {
+  0% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.45); }
+  100% { box-shadow: 0 0 0 36px rgb(255 255 255 / 0); }
+}
+@keyframes kiosco-flotar {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -52%) scale(1.03); }
+}
+.kiosco-escaneo { animation: kiosco-escaneo 2.4s ease-in-out infinite; }
+.kiosco-aparecer { animation: kiosco-aparecer 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.kiosco-subir { animation: kiosco-subir 0.5s ease-out both; }
+.kiosco-progreso { transform-origin: left; animation: kiosco-progreso linear forwards; }
+.kiosco-halo { animation: kiosco-halo 1.6s ease-out infinite; }
+.kiosco-flotar { animation: kiosco-flotar 9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .kiosco-escaneo, .kiosco-aparecer, .kiosco-subir, .kiosco-halo, .kiosco-flotar { animation: none; }
+}

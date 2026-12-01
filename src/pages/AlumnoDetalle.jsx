@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { DollarIcon, XCircleIcon } from '../components/icons.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import * as alumnosApi from '../api/alumnos';
@@ -287,8 +289,8 @@ export default function AlumnoDetalle() {
                 <button className="btn-secondary text-sm" onClick={() => setModalMotivo({ accion: 'suspender', motivo: '' })}>Suspender</button>
               ) : null}
               {seleccionada.estado !== 'CANCELADA' && (
-                <button className="text-red-600 text-sm hover:underline" onClick={() => setModalMotivo({ accion: 'cancelar', motivo: '' })}>
-                  Cancelar
+                <button className="btn-danger text-sm" onClick={() => setModalMotivo({ accion: 'cancelar', motivo: '' })}>
+                  Cancelar membresía
                 </button>
               )}
             </div>
@@ -379,9 +381,7 @@ export default function AlumnoDetalle() {
                     {m.renovada && <span className="ml-1 text-[10px] text-brand-600">renovada</span>}
                   </td>
                   <td className="text-right">
-                    <button type="button" className="text-xs text-brand-600 hover:underline" onClick={(e) => { e.stopPropagation(); verPagos(m); }}>
-                      Ver pagos →
-                    </button>
+                    <IconButton icon={DollarIcon} label="Ver pagos" variant="primary" onClick={(e) => { e.stopPropagation(); verPagos(m); }} />
                   </td>
                 </tr>
               ))}
@@ -421,7 +421,7 @@ export default function AlumnoDetalle() {
                     </td>
                     <td className="text-right">
                       {p.estado === 'VALIDO' && (
-                        <button className="text-red-600 text-xs hover:underline" onClick={() => handleCancelarPago(p.id)}>Cancelar pago</button>
+                        <IconButton icon={XCircleIcon} label="Cancelar pago" variant="danger" onClick={() => handleCancelarPago(p.id)} />
                       )}
                     </td>
                   </tr>

@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { PencilIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as planesApi from '../api/membresiaPlanes';
 import * as disciplinasApi from '../api/disciplinas';
@@ -8,6 +10,7 @@ import { planLleno, textoCupo } from '../utils/planes.js';
 import { confirmarGuardado } from '../utils/confirmaciones.js';
 import CamposTopeDescuento from '../components/CamposTopeDescuento.jsx';
 import { textoTope, tieneTope } from '../utils/descuentos.js';
+import { prepararImagen, errorSubirImagen, TIPOS_IMAGEN, MAX_IMAGE_MB } from '../utils/imagenes.js';
 
 const TIPOS_PLAN = [
   { value: 'PERIODO', label: 'Por periodo (semanal, mensual, anual...)' },
@@ -25,7 +28,7 @@ const UNIDADES = [
 const emptyPlanForm = {
   nombre: '', tipoPlan: 'PERIODO', duracionCantidad: '1', duracionUnidad: 'MES', numeroClasesIncluidas: '',
   precio: '', accesoCompleto: false, maxDisciplinasSeleccionables: '1', permiteAbonos: false, montoMinimoAbono: '',
-  limiteAlumnos: '', disciplinaIds: [], descuentoMaximoMonto: '', descuentoMaximoPorcentaje: '',
+  limiteAlumnos: '', disciplinaIds: [], descuentoMaximoMonto: '', descuentoMaximoPorcentaje: '', requiereClase: false,
 };
 
 export default function Planes() {
@@ -59,8 +62,47 @@ export default function Planes() {
     }));
   }
 
+  // Imagen del plan en el modal: la que ya tiene (actual), una nueva elegida (nueva, con vista
+  // previa local) o la indicacion de quitarla. Se aplica al guardar el plan.
+  const [imagenPlan, setImagenPlan] = useState({ actual: null, nueva: null, quitar: false });
+
+  function reiniciarImagen(actual = null) {
+    setImagenPlan((prev) => {
+      if (prev.nueva) URL.revokeObjectURL(prev.nueva.preview);
+      return { actual, nueva: null, quitar: false };
+    });
+  }
+
+  async function elegirImagenPlan(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const listo = await prepararImagen(file);
+      setImagenPlan((prev) => {
+        if (prev.nueva) URL.revokeObjectURL(prev.nueva.preview);
+        return { ...prev, nueva: { file: listo, preview: URL.createObjectURL(listo) }, quitar: false };
+      });
+    } catch (err) {
+      notify(errorSubirImagen(err), 'error');
+    }
+  }
+
+  function quitarImagenPlan() {
+    setImagenPlan((prev) => {
+      if (prev.nueva) URL.revokeObjectURL(prev.nueva.preview);
+      return { ...prev, nueva: null, quitar: !!prev.actual };
+    });
+  }
+
+  // Disciplinas del plan que admiten acceso libre y clases: ahi el dueño elige como se usa el plan.
+  const mixtasDelPlan = disciplinas.filter((d) => d.modalidad === 'MIXTA'
+    && (planForm.accesoCompleto || planForm.disciplinaIds.includes(d.id)));
+  const hayMixtas = mixtasDelPlan.length > 0;
+
   function openCreatePlan() {
     setPlanForm(emptyPlanForm);
+    reiniciarImagen();
     setModalPlan({ editing: null });
   }
 
@@ -70,8 +112,10 @@ export default function Planes() {
       numeroClasesIncluidas: p.numeroClasesIncluidas ?? '', precio: p.precio, accesoCompleto: p.accesoCompleto,
       maxDisciplinasSeleccionables: p.maxDisciplinasSeleccionables ?? '1', permiteAbonos: p.permiteAbonos,
       montoMinimoAbono: p.montoMinimoAbono ?? '', limiteAlumnos: p.limiteAlumnos ?? '', disciplinaIds: p.disciplinaIds ? [...p.disciplinaIds] : [],
+      requiereClase: !!p.requiereClase,
       descuentoMaximoMonto: p.descuentoMaximoMonto ?? '', descuentoMaximoPorcentaje: p.descuentoMaximoPorcentaje ?? '',
     });
+    reiniciarImagen(p.imagenUrl || null);
     setModalPlan({ editing: p.id });
   }
 
@@ -90,18 +134,29 @@ export default function Planes() {
       montoMinimoAbono: planForm.permiteAbonos && planForm.montoMinimoAbono ? Number(planForm.montoMinimoAbono) : null,
       limiteAlumnos: planForm.limiteAlumnos ? Number(planForm.limiteAlumnos) : null,
       disciplinaIds: planForm.accesoCompleto ? [] : planForm.disciplinaIds,
+      requiereClase: hayMixtas ? planForm.requiereClase : false,
       descuentoMaximoMonto: planForm.descuentoMaximoMonto === '' ? null : Number(planForm.descuentoMaximoMonto),
       descuentoMaximoPorcentaje: planForm.descuentoMaximoPorcentaje === '' ? null : Number(planForm.descuentoMaximoPorcentaje),
     };
     if (!(await confirmarGuardado(confirmDialog, { editando: !!modalPlan.editing, que: 'el plan', nombre: planForm.nombre }))) return;
     try {
-      if (modalPlan.editing) {
-        await planesApi.updateMembresiaPlan(modalPlan.editing, payload);
-        notify('Plan actualizado', 'success');
+      let id = modalPlan.editing;
+      if (id) {
+        await planesApi.updateMembresiaPlan(id, payload);
       } else {
-        await planesApi.createMembresiaPlan(payload);
-        notify('Plan creado', 'success');
+        const { data } = await planesApi.createMembresiaPlan(payload);
+        id = data.data.id;
       }
+      let errorImagen = null;
+      try {
+        if (imagenPlan.nueva) await planesApi.subirImagenPlan(id, imagenPlan.nueva.file);
+        else if (imagenPlan.quitar) await planesApi.quitarImagenPlan(id);
+      } catch (err) {
+        errorImagen = errorSubirImagen(err);
+      }
+      if (errorImagen) notify(`Plan guardado, pero la imagen no: ${errorImagen}`, 'error');
+      else notify(modalPlan.editing ? 'Plan actualizado' : 'Plan creado', 'success');
+      reiniciarImagen();
       setModalPlan(null);
       cargarPlanes();
     } catch (err) {
@@ -131,12 +186,15 @@ export default function Planes() {
             className="card cursor-pointer hover:shadow-md hover:border-brand-300 transition-all"
             onClick={() => abrirPlan(p)}
           >
+            {p.imagenUrl && (
+              <img src={p.imagenUrl} alt="" className="-mx-6 -mt-6 mb-3 w-[calc(100%+3rem)] max-w-none h-36 object-cover rounded-t-xl" />
+            )}
             <div className="flex items-start justify-between">
               <h3 className="font-semibold text-gray-800">{p.nombre}</h3>
               {puedeAdministrar && (
-                <div className="space-x-2 text-xs">
-                  <button className="text-brand-600 hover:underline" onClick={(e) => { e.stopPropagation(); openEditPlan(p); }}>Editar</button>
-                  <button className="text-red-600 hover:underline" onClick={(e) => { e.stopPropagation(); handleDeactivatePlan(p); }}>Desactivar</button>
+                <div className="flex gap-1.5 shrink-0">
+                  <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={(e) => { e.stopPropagation(); openEditPlan(p); }} />
+                  <IconButton icon={ArchiveIcon} label="Desactivar" variant="danger" onClick={(e) => { e.stopPropagation(); handleDeactivatePlan(p); }} />
                 </div>
               )}
             </div>
@@ -149,6 +207,11 @@ export default function Planes() {
               {p.accesoCompleto ? ' · acceso completo' : p.disciplinaNombres?.length > 1 ? ` · hasta ${p.maxDisciplinasSeleccionables} disciplinas` : ''}
             </p>
             {p.disciplinaNombres?.length > 0 && <p className="text-xs text-gray-400 mt-1">{p.disciplinaNombres.join(', ')}</p>}
+            {disciplinas.some((d) => d.modalidad === 'MIXTA' && (p.accesoCompleto || p.disciplinaIds?.includes(d.id))) && (
+              <span className={'inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ' + (p.requiereClase ? 'bg-purple-100 text-purple-700' : 'bg-emerald-100 text-emerald-700')}>
+                {p.requiereClase ? 'Por clases' : 'Acceso libre'}
+              </span>
+            )}
             {p.permiteAbonos && <p className="text-xs text-emerald-600 mt-1">Permite abonos{p.montoMinimoAbono ? ` (min. $${Number(p.montoMinimoAbono).toFixed(2)})` : ''}</p>}
             {tieneTope(p.descuentoMaximoMonto, p.descuentoMaximoPorcentaje) && (
               <p className="text-xs text-amber-600 mt-1">Descuento {textoTope(p.descuentoMaximoMonto, p.descuentoMaximoPorcentaje)}</p>
@@ -164,6 +227,27 @@ export default function Planes() {
       {modalPlan && (
         <Modal title={modalPlan.editing ? 'Editar plan' : 'Nuevo plan de membresia'} onClose={() => setModalPlan(null)}>
           <form onSubmit={handleSubmitPlan} className="space-y-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Imagen (opcional)</label>
+              {(() => {
+                const ver = imagenPlan.nueva?.preview || (!imagenPlan.quitar && imagenPlan.actual);
+                return (
+                  <div className="flex items-center gap-3">
+                    <div className="w-28 h-20 rounded-lg border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center shrink-0">
+                      {ver ? <img src={ver} alt="" className="w-full h-full object-cover" /> : <span className="text-2xl text-gray-300">🖼️</span>}
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="btn-secondary text-xs !px-3 !py-1.5 cursor-pointer text-center">
+                        {ver ? 'Cambiar imagen' : 'Elegir imagen'}
+                        <input type="file" accept={TIPOS_IMAGEN} className="hidden" onChange={elegirImagenPlan} />
+                      </label>
+                      {ver && <button type="button" className="text-xs text-red-600 hover:underline" onClick={quitarImagenPlan}>Quitar imagen</button>}
+                    </div>
+                  </div>
+                );
+              })()}
+              <p className="text-xs text-gray-400 mt-1">Se ve en el punto de venta y en la tienda en línea. PNG, JPG o WEBP de hasta {MAX_IMAGE_MB} MB.</p>
+            </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
               <input maxLength={100} className="input" value={planForm.nombre} onChange={(e) => setPlanForm({ ...planForm, nombre: e.target.value })} />
@@ -250,6 +334,27 @@ export default function Planes() {
               </>
             )}
 
+            {hayMixtas && (
+              <div className="rounded-lg border border-brand-200 bg-brand-50/50 p-3 space-y-2">
+                <p className="text-sm font-medium text-gray-800">
+                  ¿Cómo se usa este plan en {mixtasDelPlan.map((d) => d.nombre).join(', ')}?
+                </p>
+                {[
+                  [false, 'Acceso libre', `Entra cuando quiera dentro del horario de la disciplina (${mixtasDelPlan.map((d) => `${d.nombre}: ${d.horarioAccesoLibre}`).join(' · ')}).`],
+                  [true, 'Por clases', 'Hay que asignarle su clase (horario fijo o reserva); no tiene acceso libre.'],
+                ].map(([valor, titulo, texto]) => (
+                  <label key={titulo} className={'flex gap-3 items-start p-2.5 rounded-lg cursor-pointer bg-white ' + (planForm.requiereClase === valor ? 'border-2 border-brand-500' : 'border border-gray-200')}>
+                    <input type="radio" name="requiereClase" className="mt-1" checked={planForm.requiereClase === valor}
+                      onChange={() => setPlanForm({ ...planForm, requiereClase: valor })} />
+                    <span>
+                      <span className="block font-semibold text-sm text-gray-800">{titulo}</span>
+                      <span className="block text-xs text-gray-500">{texto}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input type="checkbox" checked={planForm.permiteAbonos} onChange={(e) => setPlanForm({ ...planForm, permiteAbonos: e.target.checked })} />
               Permite abonos (pagos parciales)
@@ -275,6 +380,7 @@ export default function Planes() {
       {modalDetalle && (
         <Modal title={modalDetalle.nombre} onClose={() => setModalDetalle(null)}>
           <div className="space-y-3 text-sm">
+            {modalDetalle.imagenUrl && <img src={modalDetalle.imagenUrl} alt="" className="w-full h-44 object-cover rounded-lg" />}
             <p className="text-3xl font-bold text-brand-700">${Number(modalDetalle.precio).toFixed(2)}</p>
             <div className="grid grid-cols-2 gap-3">
               <div>

@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { CheckCircleIcon, XCircleIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as cajaApi from '../api/caja';
 import * as cortesCajaApi from '../api/cortesCaja';
@@ -7,6 +9,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
+import { comprobanteSeguro } from '../utils/comprobantes.js';
 
 const ESTADO_BADGE = {
   PENDIENTE: 'bg-amber-100 text-amber-700',
@@ -181,8 +184,8 @@ export default function Caja() {
                   {m.descripcion && <div className="text-xs text-gray-400">{m.descripcion}</div>}
                 </div>
                 <div className="flex items-center gap-2">
-                  <button className="text-emerald-600 hover:underline text-xs font-medium" onClick={() => handleAprobar(m)}>Aprobar</button>
-                  <button className="text-red-600 hover:underline text-xs font-medium" onClick={() => setModalRechazar({ id: m.id, motivo: '' })}>Rechazar</button>
+                  <IconButton icon={CheckCircleIcon} label="Aprobar" variant="success" onClick={() => handleAprobar(m)} />
+                  <IconButton icon={XCircleIcon} label="Rechazar" variant="danger" onClick={() => setModalRechazar({ id: m.id, motivo: '' })} />
                 </div>
               </div>
             ))}
@@ -218,8 +221,8 @@ export default function Caja() {
                 <td className="text-gray-500">{m.metodoPago}</td>
                 <td className="text-gray-500">
                   {m.descripcion || m.alumnoNombre || m.proveedorNombre || '-'}
-                  {m.comprobanteUrl && (
-                    <a href={m.comprobanteUrl} target="_blank" rel="noreferrer" className="ml-2 text-brand-600 hover:underline text-xs">📎 comprobante</a>
+                  {comprobanteSeguro(m.comprobanteUrl) && (
+                    <a href={comprobanteSeguro(m.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="ml-2 text-brand-600 hover:underline text-xs">📎 comprobante</a>
                   )}
                   {m.estadoAprobacion === 'RECHAZADO' && m.rechazadoMotivo && (
                     <div className="text-xs text-red-500">Motivo: {m.rechazadoMotivo}</div>

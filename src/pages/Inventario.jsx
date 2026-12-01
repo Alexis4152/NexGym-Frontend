@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { SearchIcon, SlidersIcon, PencilIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as inventarioApi from '../api/inventario';
 import * as disciplinasApi from '../api/disciplinas';
@@ -8,6 +10,7 @@ import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 import CamposTopeDescuento from '../components/CamposTopeDescuento.jsx';
+import { prepararImagen, errorSubirImagen, TIPOS_IMAGEN, MAX_IMAGE_MB } from '../utils/imagenes.js';
 
 const emptyForm = {
   sucursalId: '', categoriaIds: [], nombre: '', tipo: 'EQUIPO', codigoBarras: '', stock: 0, stockMinimo: 0,
@@ -33,6 +36,9 @@ export default function Inventario() {
   const [form, setForm] = useState(emptyForm);
   const [imagenes, setImagenes] = useState([]);
   const [subiendoImagen, setSubiendoImagen] = useState(false);
+  // Alta de un articulo nuevo: todavia no hay id al que subir, asi que las fotos elegidas se
+  // guardan en memoria con su vista previa y se suben al crear el articulo (DemoPV#pendingImages).
+  const [pendientes, setPendientes] = useState([]);
   const [modalAjuste, setModalAjuste] = useState(null);
   const [ajusteDelta, setAjusteDelta] = useState(1);
   const [ajusteRazon, setAjusteRazon] = useState('');
@@ -103,9 +109,14 @@ export default function Inventario() {
     inventarioApi.listImagenesArticulo(articuloId).then(({ data }) => setImagenes(data.data));
   }
 
+  function limpiarPendientes() {
+    setPendientes((prev) => { prev.forEach((p) => URL.revokeObjectURL(p.preview)); return []; });
+  }
+
   function openCreate() {
     setForm({ ...emptyForm, sucursalId: sucursalFiltro || '' });
     setImagenes([]);
+    limpiarPendientes();
     setModal({ editing: null });
   }
   function openEdit(a) {
@@ -171,9 +182,24 @@ export default function Inventario() {
         setModal(null);
       } else {
         const { data } = await inventarioApi.createArticulo(payload);
-        notify('Articulo creado, ya puedes subir fotos', 'success');
-        setModal({ editing: data.data.id });
-        setImagenes([]);
+        const id = data.data.id;
+        let fallidas = 0;
+        for (const p of pendientes) {
+          try {
+            await inventarioApi.subirImagenArticulo(id, p.file);
+          } catch {
+            fallidas++;
+          }
+        }
+        limpiarPendientes();
+        if (fallidas > 0) {
+          notify(`Artículo creado, pero ${fallidas === 1 ? 'una foto no se pudo subir' : `${fallidas} fotos no se pudieron subir`}. Puedes agregarlas al editarlo.`, 'error');
+          setModal({ editing: id });
+          loadImagenes(id);
+        } else {
+          notify('Artículo creado', 'success');
+          setModal(null);
+        }
       }
       load();
     } catch (err) {
@@ -190,15 +216,34 @@ export default function Inventario() {
     }
     setSubiendoImagen(true);
     try {
-      await inventarioApi.subirImagenArticulo(modal.editing, file);
+      await inventarioApi.subirImagenArticulo(modal.editing, await prepararImagen(file));
       loadImagenes(modal.editing);
       load();
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo subir la imagen', 'error');
+      notify(errorSubirImagen(err, 'No se pudo subir la foto'), 'error');
     } finally {
       setSubiendoImagen(false);
       e.target.value = '';
     }
+  }
+
+  async function elegirPendiente(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const listo = await prepararImagen(file);
+      setPendientes((prev) => (prev.length >= MAXIMO_FOTOS ? prev : [...prev, { file: listo, preview: URL.createObjectURL(listo) }]));
+    } catch (err) {
+      notify(errorSubirImagen(err), 'error');
+    }
+  }
+
+  function quitarPendiente(i) {
+    setPendientes((prev) => {
+      URL.revokeObjectURL(prev[i].preview);
+      return prev.filter((_, idx) => idx !== i);
+    });
   }
 
   async function marcarPrincipal(imagenId) {
@@ -318,18 +363,18 @@ export default function Inventario() {
                 <td className={a.stock <= a.stockMinimo ? 'text-red-600 font-medium' : 'text-gray-700'}>{a.stock}</td>
                 <td>{a.vendible ? <span className="text-emerald-600">Si · ${a.precioVenta ?? 0}</span> : <span className="text-gray-400">No</span>}</td>
                 <td>{a.reservable ? <span className="text-emerald-600">Si</span> : <span className="text-gray-400">No</span>}</td>
-                <td className="text-right space-x-2 whitespace-nowrap">
+                <td className="text-right whitespace-nowrap">
                   {agregada ? (
                     <span className="text-xs text-gray-400">Elige una sucursal para editar</span>
                   ) : (
-                    <>
+                    <div className="inline-flex gap-1.5 justify-end">
                       {!veTodasLasSucursales && a.stock === 0 && (
-                        <button className="text-amber-600 hover:underline" onClick={() => handleBuscarOtrasSucursales(a)}>Buscar en otras sucursales</button>
+                        <IconButton icon={SearchIcon} label="Buscar en otras sucursales" variant="warning" onClick={() => handleBuscarOtrasSucursales(a)} />
                       )}
-                      {puedeAjustar && <button className="text-brand-600 hover:underline" onClick={() => setModalAjuste(a)}>Ajustar</button>}
-                      {puedeEditar && <button className="text-brand-600 hover:underline" onClick={() => openEdit(a)}>Editar</button>}
-                      {puedeEditar && <button className="text-red-600 hover:underline" onClick={() => handleDeactivate(a)}>Desactivar</button>}
-                    </>
+                      {puedeAjustar && <IconButton icon={SlidersIcon} label="Ajustar existencias" variant="primary" onClick={() => setModalAjuste(a)} />}
+                      {puedeEditar && <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEdit(a)} />}
+                      {puedeEditar && <IconButton icon={ArchiveIcon} label="Desactivar" variant="danger" onClick={() => handleDeactivate(a)} />}
+                    </div>
                   )}
                 </td>
               </tr>
@@ -394,13 +439,30 @@ export default function Inventario() {
                   {imagenes.length < MAXIMO_FOTOS && (
                     <label className="w-20 h-20 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer text-gray-400 hover:border-brand-400 hover:text-brand-500 text-xs text-center">
                       {subiendoImagen ? '...' : '+ Foto'}
-                      <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleSubirImagen} disabled={subiendoImagen} />
+                      <input type="file" accept={TIPOS_IMAGEN} className="hidden" onChange={handleSubirImagen} disabled={subiendoImagen} />
                     </label>
                   )}
                 </div>
               ) : (
-                <p className="text-xs text-gray-400">Guarda el articulo primero; despues podras subir fotos aqui mismo.</p>
+                <div className="flex flex-wrap gap-2">
+                  {pendientes.map((p, i) => (
+                    <div key={p.preview} className="relative w-20 h-20 rounded-lg overflow-hidden group border border-gray-200">
+                      <img src={p.preview} alt="" className="w-full h-full object-cover" />
+                      {i === 0 && <span className="absolute top-0 left-0 bg-brand-600 text-white text-[10px] px-1 rounded-br">Portada</span>}
+                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                        <button type="button" className="text-white text-[10px]" onClick={() => quitarPendiente(i)}>✕ Quitar</button>
+                      </div>
+                    </div>
+                  ))}
+                  {pendientes.length < MAXIMO_FOTOS && (
+                    <label className="w-20 h-20 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer text-gray-400 hover:border-brand-400 hover:text-brand-500 text-xs text-center">
+                      + Foto
+                      <input type="file" accept={TIPOS_IMAGEN} className="hidden" onChange={elegirPendiente} />
+                    </label>
+                  )}
+                </div>
               )}
+              <p className="text-xs text-gray-400 mt-1">PNG, JPG o WEBP de hasta {MAX_IMAGE_MB} MB; las fotos grandes se reducen solas antes de subirse.{!modal.editing && ' Se suben al guardar el artículo.'}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

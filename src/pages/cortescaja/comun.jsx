@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import * as cortesCajaApi from '../../api/cortesCaja';
+import { comprobanteSeguro } from '../../utils/comprobantes.js';
 
 // Piezas compartidas de la seccion Cortes de caja (homologada con DemoPV/pages/cashcuts).
 
@@ -29,9 +30,38 @@ export const TIPO_MOVIMIENTO = {
   PAGO_FALTANTE: 'Pago de faltante',
   PRESTAMO_SALIDA: 'Préstamo a otra caja',
   PRESTAMO_ENTRADA: 'Préstamo de otra caja',
+  // Solo la crea la cancelacion de una venta o pago de un turno ya cerrado; nunca se captura aqui.
+  DEVOLUCION: 'Devolución',
 };
 
-export const DESTINO_RETIRO = { DUENO: 'Entregado al dueño', BANCO: 'Depósito bancario', CAJA_FUERTE: 'Caja fuerte' };
+export const DESTINO_RETIRO = { DUENO: 'Entregado al dueño', BANCO: 'Depósito bancario', CAJA_FUERTE: 'Caja fuerte', OTRO: 'Otro' };
+
+/** El destino de un retiro para mostrarlo; en "Otro", lo que se escribio a mano. */
+export const destinoLabel = (m) => (m.destino === 'OTRO' && m.destinoOtro) || DESTINO_RETIRO[m.destino];
+
+/** Select del destino de un retiro; con "Otro" pide escribirlo. */
+export function DestinoSelect({ value, onChange, otro = '', onOtroChange, requerido = true }) {
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 mb-1">Destino{requerido ? ' *' : ''}</label>
+      <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Selecciona...</option>
+        {Object.entries(DESTINO_RETIRO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select>
+      {value === 'OTRO' && (
+        <input className="input mt-2" maxLength={100} placeholder="Escribe el destino" aria-label="Escribe el destino"
+          value={otro} onChange={(e) => onOtroChange(e.target.value)} />
+      )}
+    </div>
+  );
+}
+
+/** Valida destino (y su texto en "Otro"); devuelve el mensaje de error o null. */
+export function errorDestino(destino, otro) {
+  if (!destino) return 'Indica el destino del dinero';
+  if (destino === 'OTRO' && !otro?.trim()) return 'Escribe el destino del dinero';
+  return null;
+}
 
 export const RESOLUCION_ENTREGA = {
   RETIRO_NO_REGISTRADO: 'Retiro no registrado',
@@ -104,9 +134,9 @@ export function ListaMovimientos({ movimientos, vacio = 'Sin movimientos' }) {
             </p>
             <p className="text-[11px] text-gray-400">
               {fmtFecha(m.ocurridoEn || m.createdAt)} · {m.registradoPorNombre}
-              {m.destino && ` · ${DESTINO_RETIRO[m.destino]}`}
-              {m.personaNombre && m.tipo === 'RETIRO' && ` · ${m.personaNombre}`}
-              {m.comprobanteUrl && <> · <a href={m.comprobanteUrl} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">comprobante</a></>}
+              {m.destino && ` · ${destinoLabel(m)}`}
+              {m.personaNombre && (m.tipo === 'RETIRO' || m.tipo === 'GASTO') && ` · ${m.personaNombre}`}
+              {comprobanteSeguro(m.comprobanteUrl) && <> · <a href={comprobanteSeguro(m.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">comprobante</a></>}
             </p>
           </div>
           <span className={'whitespace-nowrap font-medium ' + (m.salida ? 'text-red-600' : 'text-emerald-700')}>

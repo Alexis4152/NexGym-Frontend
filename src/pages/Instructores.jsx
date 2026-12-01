@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { PencilIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as instructoresApi from '../api/instructores';
 import * as disciplinasApi from '../api/disciplinas';
@@ -228,15 +230,11 @@ export default function Instructores() {
                     ? <span className="block text-xs text-gray-400">Acceso: {i.email}</span>
                     : <span className="block text-xs text-amber-600">Sin acceso al sistema</span>}
                 </td>
-                <td className="text-right space-x-2">
-                  <button className="text-brand-600 hover:underline" onClick={() => openEdit(i)}>
-                    Editar
-                  </button>
-                  {i.activo && (
-                    <button className="text-red-600 hover:underline" onClick={() => handleDeactivate(i)}>
-                      Desactivar
-                    </button>
-                  )}
+                <td className="text-right">
+                  <div className="inline-flex gap-1.5 justify-end">
+                    <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEdit(i)} />
+                    {i.activo && <IconButton icon={ArchiveIcon} label="Desactivar" variant="danger" onClick={() => handleDeactivate(i)} />}
+                  </div>
                 </td>
               </tr>
             ))}

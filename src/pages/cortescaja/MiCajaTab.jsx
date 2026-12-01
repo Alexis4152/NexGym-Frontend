@@ -3,8 +3,9 @@ import * as cortesCajaApi from '../../api/cortesCaja';
 import * as cajasApi from '../../api/cajasRegistradoras';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useNotify } from '../../context/NotifyContext.jsx';
-import { fmt, fmtFecha, Fila, ListaMovimientos, EstadoBadge, Diferencia } from './comun.jsx';
+import { fmt, fmtFecha, Fila, EstadoBadge, Diferencia } from './comun.jsx';
 import { AbrirCorteModal, CerrarCorteModal, MovimientoCorteModal } from './modales.jsx';
+import MovimientosTurno from './MovimientosTurno.jsx';
 
 // Pestaña "Mi caja": el corte del usuario en sesion. Sin corte abierto, ofrece abrir uno
 // (elegir caja -> recibirla contando el efectivo). Con corte abierto: resumen en vivo (fondo,
@@ -46,6 +47,17 @@ export default function MiCajaTab({ onCambio }) {
   function despuesDeCambio() {
     cargar();
     onCambio?.();
+  }
+
+  // Un gasto o retiro registrado al recibir baja lo que se entrega: se vuelve a pedir la caja.
+  async function refrescarCajaARecibir() {
+    try {
+      const { data } = await cajasApi.listCajasRegistradoras();
+      setCajas(data.data);
+      setAbrirEn((actual) => (actual ? data.data.find((c) => c.id === actual.id) ?? actual : actual));
+    } catch {
+      // se queda con lo que tenia
+    }
   }
 
   if (corte === undefined) return <p className="text-sm text-gray-400">Cargando...</p>;
@@ -105,7 +117,8 @@ export default function MiCajaTab({ onCambio }) {
           )}
         </div>
         {abrirEn && (
-          <AbrirCorteModal caja={abrirEn} onClose={() => setAbrirEn(null)} onAbierto={() => { setAbrirEn(null); despuesDeCambio(); }} />
+          <AbrirCorteModal caja={abrirEn} onRefrescar={refrescarCajaARecibir}
+            onClose={() => setAbrirEn(null)} onAbierto={() => { setAbrirEn(null); despuesDeCambio(); }} />
         )}
       </div>
     );
@@ -145,11 +158,13 @@ export default function MiCajaTab({ onCambio }) {
             <Fila label="Fondo inicial">{fmt(resumen.montoInicial)}</Fila>
             {!ciego && <Fila label="Ventas en efectivo">+{fmt(resumen.ventasEfectivo)}</Fila>}
             {!ciego && <Fila label="Membresías en efectivo">+{fmt(resumen.membresiasEfectivo)}</Fila>}
+            {!ciego && Number(resumen.abonosCreditoEfectivo) > 0 && <Fila label="Abonos de crédito en efectivo">+{fmt(resumen.abonosCreditoEfectivo)}</Fila>}
             <Fila label="Entradas">+{fmt(resumen.totalEntradas)}</Fila>
             <Fila label="Gastos">−{fmt(resumen.totalGastos)}</Fila>
             <Fila label="Retiros">−{fmt(resumen.totalRetiros)}</Fila>
             {Number(resumen.totalReembolsos) > 0 && <Fila label="Reembolsos pagados">−{fmt(resumen.totalReembolsos)}</Fila>}
             {Number(resumen.totalPrestamosSalida) > 0 && <Fila label="Préstamos a otras cajas">−{fmt(resumen.totalPrestamosSalida)}</Fila>}
+            {Number(resumen.totalDevoluciones) > 0 && <Fila label="Devoluciones">−{fmt(resumen.totalDevoluciones)}</Fila>}
             <div className="border-t border-gray-100 pt-1">
               {ciego
                 ? <p className="text-xs text-gray-500">Conteo ciego: verás el efectivo esperado al cerrar.</p>
@@ -162,6 +177,12 @@ export default function MiCajaTab({ onCambio }) {
             <Fila label="Tarjeta">{fmt(resumen.ventasTarjeta)}</Fila>
             <Fila label="Transferencia">{fmt(resumen.ventasTransferencia)}</Fila>
             {Number(resumen.ventasOtro) > 0 && <Fila label="Otro">{fmt(resumen.ventasOtro)}</Fila>}
+            {Number(resumen.ventasCredito) > 0 && <Fila label="A crédito (fiado)">{fmt(resumen.ventasCredito)}</Fila>}
+            {(Number(resumen.abonosCreditoTarjeta) > 0 || Number(resumen.abonosCreditoTransferencia) > 0 || Number(resumen.abonosCreditoEfectivo) > 0) && (
+              <p className="text-xs text-gray-500 pt-1">
+                Abonos de crédito cobrados:{!ciego && ` efectivo ${fmt(resumen.abonosCreditoEfectivo)} ·`} tarjeta {fmt(resumen.abonosCreditoTarjeta)} · transferencia {fmt(resumen.abonosCreditoTransferencia)}
+              </p>
+            )}
             {!ciego && <Fila label={`Total (${resumen.totalTransacciones} ventas)`} fuerte>{fmt(resumen.totalVentas)}</Fila>}
             {resumen.canceladas > 0 && <Fila label={`Canceladas (${resumen.canceladas})`} tono="text-red-600">{fmt(resumen.totalCancelado)}</Fila>}
           </div>
@@ -177,8 +198,7 @@ export default function MiCajaTab({ onCambio }) {
       )}
 
       <div className="card">
-        <h3 className="font-semibold text-gray-800 mb-2">Movimientos del turno</h3>
-        <ListaMovimientos movimientos={movimientos} vacio="Sin entradas ni salidas de efectivo en este turno." />
+        <MovimientosTurno corteId={corte.id} movimientos={movimientos} recargar={resumen} />
       </div>
 
       {movGrupo && (

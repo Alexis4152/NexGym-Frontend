@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { EyeIcon, CheckCircleIcon, CheckIcon, XCircleIcon } from '../components/icons.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as apartadosApi from '../api/apartados';
@@ -377,20 +379,19 @@ export default function Apartados() {
                 <td className="text-gray-600">${Number(a.total).toFixed(2)}</td>
                 <td className="text-gray-500">{new Date(a.solicitadoEn).toLocaleString()}</td>
                 <td><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[a.estado]}>{a.estado}</span></td>
-                <td className="text-right space-x-2">
-                  <button className="text-brand-600 hover:underline" onClick={() => verDetalle(a)}>Ver</button>
-                  {a.estado === 'PENDIENTE' && (
-                    <>
-                      <button className="text-emerald-600 hover:underline" onClick={() => abrirConfirmar(a)}>Confirmar</button>
-                      <button className="text-red-600 hover:underline" onClick={() => abrirCancelar(a)}>Cancelar</button>
-                    </>
-                  )}
-                  {a.estado === 'ACTIVO' && (
-                    <>
-                      <button className="text-emerald-600 hover:underline" onClick={() => abrirCompletar(a)}>Completar</button>
-                      <button className="text-red-600 hover:underline" onClick={() => abrirCancelar(a)}>Cancelar</button>
-                    </>
-                  )}
+                <td className="text-right">
+                  <div className="inline-flex gap-1.5 justify-end">
+                    <IconButton icon={EyeIcon} label="Ver detalle" variant="primary" onClick={() => verDetalle(a)} />
+                    {a.estado === 'PENDIENTE' && (
+                      <IconButton icon={CheckCircleIcon} label="Confirmar" variant="success" onClick={() => abrirConfirmar(a)} />
+                    )}
+                    {a.estado === 'ACTIVO' && (
+                      <IconButton icon={CheckIcon} label="Completar" variant="success" onClick={() => abrirCompletar(a)} />
+                    )}
+                    {(a.estado === 'PENDIENTE' || a.estado === 'ACTIVO') && (
+                      <IconButton icon={XCircleIcon} label="Cancelar" variant="danger" onClick={() => abrirCancelar(a)} />
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

@@ -888,7 +888,10 @@ export default function PublicApartar() {
                 ) : (
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {planes.map((p) => (
-                      <div key={p.id} className="card border-t-2 border-t-brand-300">
+                      <div key={p.id} className={'card ' + (p.imagenUrl ? 'overflow-hidden' : 'border-t-2 border-t-brand-300')}>
+                        {p.imagenUrl && (
+                          <img src={p.imagenUrl} alt="" className="-mx-6 -mt-6 mb-3 w-[calc(100%+3rem)] max-w-none h-40 object-cover" />
+                        )}
                         <p className="font-semibold text-gray-800">{p.nombre}</p>
                         <p className="text-brand-700 font-bold text-lg mt-1">{fmt(p.precio)}</p>
                         <p className="text-xs text-gray-500 mt-2">{describirPlan(p)}</p>

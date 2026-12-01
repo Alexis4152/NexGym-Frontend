@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { PencilIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as sucursalesApi from '../api/sucursales';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -113,9 +115,11 @@ export default function Sucursales() {
                 <td className="text-gray-600">{s.direccion || '-'}</td>
                 <td className="text-gray-500">{s.notas || '-'}</td>
                 {isAdmin && (
-                  <td className="text-right space-x-2">
-                    <button className="text-brand-600 hover:underline" onClick={() => openEditSucursal(s)}>Editar</button>
-                    <button className="text-red-600 hover:underline" onClick={() => handleDeactivateSucursal(s)}>Desactivar</button>
+                  <td className="text-right">
+                    <div className="inline-flex gap-1.5 justify-end">
+                      <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEditSucursal(s)} />
+                      <IconButton icon={ArchiveIcon} label="Desactivar" variant="danger" onClick={() => handleDeactivateSucursal(s)} />
+                    </div>
                   </td>
                 )}
               </tr>

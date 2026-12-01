@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { CheckCircleIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as proveedoresApi from '../api/proveedores';
 import * as comprasApi from '../api/compras';
@@ -103,9 +105,7 @@ export default function Compras() {
                   <td className="text-right font-medium">${Number(c.total).toFixed(2)}</td>
                   <td className="text-right">
                     {c.estado !== 'REALIZADA' && (
-                      <button className="text-brand-600 hover:underline" onClick={() => handleMarcarRealizada(c.id)}>
-                        Marcar realizada
-                      </button>
+                      <IconButton icon={CheckCircleIcon} label="Marcar realizada" variant="success" onClick={() => handleMarcarRealizada(c.id)} />
                     )}
                   </td>
                 </tr>

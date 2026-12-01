@@ -198,7 +198,7 @@ export default function PasarListaClase({ puedeRegistrar }) {
                     <div className="text-right shrink-0">
                       <span className="badge bg-emerald-50 text-emerald-700">✓ Llegó {hhmm(a.horaAsistencia)}</span>
                       {puedeRegistrar && (
-                        <button type="button" className="block ml-auto text-xs text-red-600 hover:underline mt-1"
+                        <button type="button" className="block ml-auto btn-danger text-xs !px-3 !py-1 mt-1"
                           onClick={() => setAnulando({ id: a.asistenciaId, alumnoNombre: a.nombre, disciplinaNombre: c.disciplinaNombre, hora: a.horaAsistencia })}>
                           Anular
                         </button>

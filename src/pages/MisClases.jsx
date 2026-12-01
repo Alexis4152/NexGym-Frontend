@@ -115,7 +115,7 @@ export default function MisClases() {
                             </button>
                           </span>
                         ) : f.puedeAvisar ? (
-                          <button type="button" className="text-xs text-red-600 hover:underline shrink-0" disabled={enviando}
+                          <button type="button" className="btn-danger text-xs !px-3 !py-1.5 shrink-0" disabled={enviando}
                             onClick={() => setAvisando({ inscripcionId: h.inscripcionId, fecha: f.fecha, motivo: '', clase: h.disciplinaNombre })}>
                             No podré ir
                           </button>
@@ -142,7 +142,7 @@ export default function MisClases() {
                     <p className="text-xs text-gray-500 capitalize">{fechaLarga(r.fecha)} · {r.sucursalNombre}</p>
                   </div>
                   {r.cancelable ? (
-                    <button type="button" className="text-xs text-red-600 hover:underline shrink-0" disabled={enviando} onClick={() => cancelarReserva(r)}>
+                    <button type="button" className="btn-danger text-xs !px-3 !py-1.5 shrink-0" disabled={enviando} onClick={() => cancelarReserva(r)}>
                       Cancelar reserva
                     </button>
                   ) : (

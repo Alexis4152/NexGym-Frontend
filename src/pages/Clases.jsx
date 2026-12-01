@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { UsersIcon, PencilIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as clasesApi from '../api/clases';
 import * as disciplinasApi from '../api/disciplinas';
@@ -171,10 +173,10 @@ export default function Clases() {
                         <span className="text-gray-400"> · cupo {c.capacidadMaxima}</span>
                         {c.lugarDireccion && <div className="text-xs text-gray-400">{c.lugarDireccion}</div>}
                       </div>
-                      <div className="space-x-2 whitespace-nowrap">
-                        <button className="text-gray-600 hover:underline" onClick={() => verAlumnos(c)}>Ver alumnos</button>
-                        {puedeEditar && <button className="text-brand-600 hover:underline" onClick={() => openEdit(c)}>Editar</button>}
-                        {puedeCancelar && <button className="text-red-600 hover:underline" onClick={() => handleDeactivate(c)}>Desactivar</button>}
+                      <div className="flex gap-1.5 shrink-0">
+                        <IconButton icon={UsersIcon} label="Ver alumnos" onClick={() => verAlumnos(c)} />
+                        {puedeEditar && <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEdit(c)} />}
+                        {puedeCancelar && <IconButton icon={ArchiveIcon} label="Desactivar" variant="danger" onClick={() => handleDeactivate(c)} />}
                       </div>
                     </div>
                   ))}
@@ -201,8 +203,15 @@ export default function Clases() {
               <label className="block text-sm font-medium text-gray-700 mb-1">Disciplina</label>
               <select className="input" value={form.disciplinaId} onChange={(e) => setForm({ ...form, disciplinaId: e.target.value, lugarId: '', instructorId: '' })}>
                 <option value="">Selecciona...</option>
-                {disciplinas.map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
+                {disciplinas.filter((d) => d.modalidad !== 'ACCESO_LIBRE' || String(d.id) === String(form.disciplinaId))
+                  .map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
               </select>
+              {disciplinas.some((d) => d.modalidad === 'ACCESO_LIBRE') && (
+                <p className="text-xs text-gray-400 mt-1">
+                  Las disciplinas de solo acceso libre ({disciplinas.filter((d) => d.modalidad === 'ACCESO_LIBRE').map((d) => d.nombre).join(', ')}) no llevan clases.
+                  Para darles clases, cámbialas a «Acceso libre y clases» en Disciplinas.
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Instructor</label>

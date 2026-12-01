@@ -1,3 +1,5 @@
+import IconButton from '../components/IconButton.jsx';
+import { PencilIcon, TagIcon, MailIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as usuariosApi from '../api/usuarios';
 import * as rolesApi from '../api/roles';
@@ -106,8 +108,10 @@ export default function Usuarios() {
         await usuariosApi.updateUsuario(modal.editing, payload);
         notify('Usuario actualizado', 'success');
       } else {
-        await usuariosApi.createUsuario(payload);
-        notify('Usuario creado, se envio su contrasena temporal por correo', 'success');
+        // El backend avisa si el correo con el acceso no se pudo enviar (hallazgo B21).
+        const res = await usuariosApi.createUsuario(payload);
+        const mensaje = res.data?.message || 'Usuario creado';
+        notify(mensaje, mensaje.includes('no se pudo') ? 'warning' : 'success');
       }
       setModal(null);
       load();
@@ -140,6 +144,17 @@ export default function Usuarios() {
       load();
     } catch (err) {
       notify(err.response?.data?.message || 'No se pudieron guardar los permisos', 'error');
+    }
+  }
+
+  async function handleReenviarAcceso(u) {
+    const ok = await confirmDialog(`Enviar a ${u.email} una nueva contraseña temporal? La anterior dejará de funcionar.`);
+    if (!ok) return;
+    try {
+      const res = await usuariosApi.reenviarAcceso(u.id);
+      notify(res.data?.message || 'Acceso reenviado', 'success');
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudo reenviar el acceso', 'error');
     }
   }
 
@@ -196,15 +211,18 @@ export default function Usuarios() {
                       {u.sucursalesAdicionalesNombres?.length > 0 && ` (+${u.sucursalesAdicionalesNombres.length})`}
                     </td>
                   )}
-                  <td className="text-right space-x-2">
+                  <td className="text-right">
                     {puedeGestionarla ? (
-                      <>
-                        <button className="text-brand-600 hover:underline" onClick={() => openEdit(u)}>Editar</button>
+                      <div className="inline-flex gap-1.5 justify-end">
+                        <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEdit(u)} />
                         {esDueno && u.activo && (
-                          <button className="text-amber-600 hover:underline" onClick={() => openDescuentos(u)}>Descuentos</button>
+                          <IconButton icon={TagIcon} label="Descuentos" variant="warning" onClick={() => openDescuentos(u)} />
                         )}
-                        {u.activo && <button className="text-red-600 hover:underline" onClick={() => handleDeactivate(u)}>Desactivar</button>}
-                      </>
+                        {u.activo && u.mustChangePassword && (
+                          <IconButton icon={MailIcon} label="Reenviar acceso (aún no entra por primera vez)" onClick={() => handleReenviarAcceso(u)} />
+                        )}
+                        {u.activo && <IconButton icon={ArchiveIcon} label="Desactivar" variant="danger" onClick={() => handleDeactivate(u)} />}
+                      </div>
                     ) : (
                       <span
                         className="text-xs text-gray-400"

@@ -1,4 +1,7 @@
+import IconButton from '../components/IconButton.jsx';
+import { XCircleIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import * as asistenciasApi from '../api/asistencias';
 import * as alumnosApi from '../api/alumnos';
 import { useNotify } from '../context/NotifyContext.jsx';
@@ -66,8 +69,17 @@ function PasarListaRecepcion({ puedeRegistrar }) {
   const [camaraAbierta, setCamaraAbierta] = useState(false);
   const { notify } = useNotify();
   const lector = useLectorQr(procesarQr);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => { loadHoy(); }, []);
+
+  // Desde el aviso de la pantalla de acceso ("Registrar en recepción"): abre las opciones de ese alumno.
+  useEffect(() => {
+    const alumnoId = searchParams.get('alumno');
+    if (!alumnoId || !puedeRegistrar) return;
+    setSearchParams({}, { replace: true });
+    identificar(Number(alumnoId));
+  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!lector.esBusquedaPorNombre) { setResultados([]); return undefined; }
@@ -323,9 +335,7 @@ function PasarListaRecepcion({ puedeRegistrar }) {
                 {puedeRegistrar && (
                   <td className="text-right">
                     {a.anulable && (
-                      <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => setAnulando(a)}>
-                        Anular
-                      </button>
+                      <IconButton icon={XCircleIcon} label="Anular asistencia" variant="danger" onClick={() => setAnulando(a)} />
                     )}
                   </td>
                 )}

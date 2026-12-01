@@ -7,6 +7,7 @@ import Modal from '../../components/Modal.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import { fmt, fmtFecha, OpcionRadio, SubirComprobante, METODO_PAGO_EXTERNO, cortesAbiertosDe } from './comun.jsx';
 import { confirmarAccion } from '../../utils/confirmaciones.js';
+import { comprobanteSeguro } from '../../utils/comprobantes.js';
 
 const vacio = { content: [], totalPages: 0, totalElements: 0 };
 
@@ -74,7 +75,7 @@ export default function ReembolsosTab({ onCambio }) {
                       </p>
                       <p>{fmtFecha(r.pagadoEn)} · registró {r.pagoRegistradoPorNombre || '—'}</p>
                       {r.referencia && <p>Ref. {r.referencia}</p>}
-                      {r.comprobanteUrl && <a className="text-brand-600 hover:underline" href={r.comprobanteUrl} target="_blank" rel="noopener noreferrer">Ver comprobante</a>}
+                      {comprobanteSeguro(r.comprobanteUrl) && <a className="text-brand-600 hover:underline" href={comprobanteSeguro(r.comprobanteUrl)} target="_blank" rel="noopener noreferrer">Ver comprobante</a>}
                     </div>
                   )}
                 </td>
