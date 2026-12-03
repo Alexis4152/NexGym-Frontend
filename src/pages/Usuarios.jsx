@@ -1,5 +1,5 @@
 import IconButton from '../components/IconButton.jsx';
-import { PencilIcon, TagIcon, MailIcon, ArchiveIcon } from '../components/icons.jsx';
+import { PencilIcon, TagIcon, MailIcon, ArchiveIcon, WalletIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as usuariosApi from '../api/usuarios';
 import * as rolesApi from '../api/roles';
@@ -133,6 +133,23 @@ export default function Usuarios() {
     });
   }
 
+  // Permisos de creditos de una persona: tambien los da o quita solo el Dueño.
+  const [modalCreditos, setModalCreditos] = useState(null); // { usuario, otorgar, autorizar }
+
+  async function handleGuardarCreditos(e) {
+    e.preventDefault();
+    const { usuario, otorgar, autorizar } = modalCreditos;
+    if (!(await confirmarGuardado(confirmDialog, { editando: true, que: 'los permisos de crédito de', nombre: usuario.nombre }))) return;
+    try {
+      await usuariosApi.updatePermisosCredito(usuario.id, otorgar, autorizar);
+      notify('Permisos de crédito actualizados', 'success');
+      setModalCreditos(null);
+      load();
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudieron guardar los permisos', 'error');
+    }
+  }
+
   async function handleGuardarDescuentos(e) {
     e.preventDefault();
     const { usuario, configurar, aplicar } = modalDescuentos;
@@ -217,6 +234,13 @@ export default function Usuarios() {
                         <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEdit(u)} />
                         {esDueno && u.activo && (
                           <IconButton icon={TagIcon} label="Descuentos" variant="warning" onClick={() => openDescuentos(u)} />
+                        )}
+                        {esDueno && u.activo && (
+                          <IconButton icon={WalletIcon} label="Créditos" variant="success" onClick={() => setModalCreditos({
+                            usuario: u,
+                            otorgar: !!u.permisos?.includes('CREDITOS_OTORGAR'),
+                            autorizar: !!u.permisos?.includes('CREDITOS_AUTORIZAR'),
+                          })} />
                         )}
                         {u.activo && u.mustChangePassword && (
                           <IconButton icon={MailIcon} label="Reenviar acceso (aún no entra por primera vez)" onClick={() => handleReenviarAcceso(u)} />
@@ -313,6 +337,33 @@ export default function Usuarios() {
               <p className="text-xs text-gray-400">Se generara una contrasena temporal y se enviara por correo.</p>
             )}
             <button className="btn-primary w-full mt-2">{modal.editing ? 'Guardar cambios' : 'Crear usuario'}</button>
+          </form>
+        </Modal>
+      )}
+
+      {modalCreditos && (
+        <Modal title={`Créditos de ${modalCreditos.usuario.nombre}`} onClose={() => setModalCreditos(null)}>
+          <form onSubmit={handleGuardarCreditos} className="space-y-3">
+            <p className="text-sm text-gray-600">
+              Solo para esta persona, sin cambiar su rol ({modalCreditos.usuario.rolNombre}). Para dárselo a todo un rol, usa Roles y permisos.
+            </p>
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" className="mt-1" checked={modalCreditos.otorgar}
+                onChange={(e) => setModalCreditos({ ...modalCreditos, otorgar: e.target.checked })} />
+              <span>
+                <strong>Vender a crédito</strong>
+                <span className="block text-xs text-gray-500">En el punto de venta, solo a los alumnos que tengan crédito.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" className="mt-1" checked={modalCreditos.autorizar}
+                onChange={(e) => setModalCreditos({ ...modalCreditos, autorizar: e.target.checked })} />
+              <span>
+                <strong>Decidir qué alumnos tienen crédito</strong>
+                <span className="block text-xs text-gray-500">Desde la lista de alumnos.</span>
+              </span>
+            </label>
+            <button className="btn-primary w-full mt-2">Guardar permisos</button>
           </form>
         </Modal>
       )}

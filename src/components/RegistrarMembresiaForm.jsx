@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import * as membresiasApi from '../api/membresias';
 import * as planesApi from '../api/membresiaPlanes';
 import * as alumnosApi from '../api/alumnos';
 import * as disciplinasApi from '../api/disciplinas';
-import * as cortesCajaApi from '../api/cortesCaja';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { describirPlan, planLleno, textoCupo } from '../utils/planes.js';
 import InicioMembresiaSelector from './InicioMembresiaSelector.jsx';
 import MembresiaRegistradaPanel from './MembresiaRegistradaPanel.jsx';
 import AvisoMembresiasVigentes, { useMembresiasVigentes } from './AvisoMembresiasVigentes.jsx';
+import AvisoSinCorte, { useCorteAbierto } from './AvisoSinCorte.jsx';
+import CamposCobro, { calcularCobro } from './CamposCobro.jsx';
+import RenovarMembresiaForm from './RenovarMembresiaForm.jsx';
+import PanelCreditoPos, { errorCredito, interesCompra } from './PanelCreditoPos.jsx';
 import CampoDescuentoPlan, { errorDescuentoPlan } from './CampoDescuentoPlan.jsx';
+
+const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
 
 const emptyForm = {
   alumnoId: '', planId: '', disciplinaIds: [],
@@ -36,7 +40,10 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
   const [alumnoQuery, setAlumnoQuery] = useState('');
   const [alumnoResultados, setAlumnoResultados] = useState([]);
   const [submitting, setSubmitting] = useState(false);
-  const [corteAbierto, setCorteAbierto] = useState(null);
+  // Igual que en el POS: registrar cobra, asi que exige un corte de caja propio abierto.
+  const corteAbierto = useCorteAbierto();
+  // El alumno ya tiene este plan: en vez de registrarlo otra vez, se renueva aqui mismo.
+  const [renovando, setRenovando] = useState(null);
   const { notify, confirmDialog } = useNotify();
 
   useEffect(() => {
@@ -44,9 +51,6 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
     if (!planFijo) {
       planesApi.listMembresiaPlanesActivos().then(({ data }) => setPlanes(data.data));
     }
-    // Igual que en el POS: se cobra al registrar (montoPagoInicial), asi que exige un
-    // corte de caja propio abierto (ver MembresiaService#assertCorteAbierto).
-    cortesCajaApi.getCorteAbierto().then(({ data }) => setCorteAbierto(data.data));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -61,9 +65,13 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
   const totalContratado = planSeleccionado ? Math.max(0, Number(planSeleccionado.precio) - Number(form.descuento || 0)) : 0;
   // Pago inicial = lo que entrega el cliente. En efectivo puede pasar del total: se abona hasta
   // el total y el resto es cambio (mismo calculo que el backend).
-  const recibido = Number(form.montoPagoInicial || 0);
-  const esEfectivo = form.metodoPago === 'EFECTIVO';
-  const cambio = esEfectivo ? Math.max(0, recibido - totalContratado) : 0;
+  const { recibido, esEfectivo, cambio } = calcularCobro(totalContratado, form.montoPagoInicial, form.metodoPago);
+  // A credito: mismas reglas que el POS y la renovacion. Sin corte solo si no deja dinero.
+  const [credito, setCredito] = useState(CREDITO_VACIO);
+  useEffect(() => { setCredito(CREDITO_VACIO); }, [form.alumnoId]);
+  const aCredito = form.metodoPago === 'CREDITO';
+  const deja = aCredito && credito.abono !== '' ? Number(credito.abono) : 0;
+  const puedeCobrar = !!corteAbierto || aCredito;
   // Despues de registrar: pantalla final con cambio y ticket.
   const [registrada, setRegistrada] = useState(null); // { membresia, cambio }
   // Mismo plan vigente: bloqueado (usar Renovar). Otro plan vigente: aviso de horarios con casilla.
@@ -105,7 +113,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!corteAbierto) {
+    if (!puedeCobrar) {
       notify('Debes abrir un corte de caja antes de registrar una membresia', 'error');
       return;
     }
@@ -125,11 +133,20 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
       notify('Explícale al alumno lo de los horarios y marca la casilla', 'error');
       return;
     }
-    if (!esEfectivo && recibido > totalContratado) {
+    const errCredito = aCredito ? errorCredito(credito, totalContratado, !!corteAbierto) : null;
+    if (errCredito) {
+      notify(errCredito, 'error');
+      return;
+    }
+    if (!aCredito && !esEfectivo && recibido > totalContratado) {
       notify(`Con ${form.metodoPago.toLowerCase()} no hay cambio: el pago no puede pasar del total ($${totalContratado.toFixed(2)})`, 'error');
       return;
     }
-    const ok = await confirmDialog(
+    const ok = await confirmDialog(aCredito
+      ? `¿Registrar a crédito la membresía "${planSeleccionado.nombre}" de ${credito.cuenta.nombre} por $${totalContratado.toFixed(2)}?` +
+        (deja > 0 ? ` Deja $${deja.toFixed(2)}.` : '') +
+        ` Quedará debiendo $${(Number(credito.cuenta.saldo) + totalContratado + interesCompra(credito.cuenta, totalContratado, deja) - deja).toFixed(2)}.`
+      :
       `¿Registrar membresia "${planSeleccionado.nombre}" para ${alumnoQuery} por $${totalContratado.toFixed(2)}?` +
       (cambio > 0 ? ` Cambio a entregar: $${cambio.toFixed(2)}.` : '')
     );
@@ -145,11 +162,20 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
         fechaInicio: inicio.modo === 'fecha' && inicio.fecha ? inicio.fecha : null,
         sucursalPreferidaId: inicio.sucursalId || null,
         descuento: Number(form.descuento || 0),
-        montoPagoInicial: form.montoPagoInicial ? Number(form.montoPagoInicial) : null,
+        montoPagoInicial: aCredito
+          ? (deja > 0 && credito.metodoAbono === 'EFECTIVO' ? Number(credito.recibido) : null)
+          : form.montoPagoInicial ? Number(form.montoPagoInicial) : null,
         metodoPago: form.metodoPago,
         aceptaAvisoCruce: vigentes.requiereAviso ? aceptaAvisoCruce : null,
+        creditoQr: aCredito && credito.qr ? credito.qr : null,
+        creditoIdentificacionValidada: aCredito && !credito.qr ? true : null,
+        creditoAbono: aCredito ? deja : null,
+        creditoMetodoAbono: deja > 0 ? credito.metodoAbono : null,
       });
-      setRegistrada({ membresia: data.data, cambio });
+      setRegistrada({
+        membresia: data.data,
+        cambio: aCredito ? (deja > 0 && credito.metodoAbono === 'EFECTIVO' ? Number(credito.recibido) - deja : 0) : cambio,
+      });
     } catch (err) {
       const datos = err.response?.data?.data;
       const primerError = datos && typeof datos === 'object' && !Array.isArray(datos) ? Object.values(datos)[0] : null;
@@ -169,13 +195,13 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
     );
   }
 
+  if (renovando) {
+    return <RenovarMembresiaForm membresia={renovando} onSuccess={onSuccess} onCancel={() => setRenovando(null)} />;
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      {!corteAbierto && (
-        <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3">
-          ⚠️ No hay corte de caja abierto. Debes <Link to="/cortes-caja" className="underline font-semibold">abrir un corte</Link> antes de poder registrar una membresía.
-        </div>
-      )}
+      {corteAbierto === null && !aCredito && <AvisoSinCorte accion="registrar una membresía" />}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Alumno (o escanea su QR)</label>
         <input className="input" placeholder="Buscar alumno o escanea su QR..." value={alumnoQuery}
@@ -256,7 +282,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
 
       {form.alumnoId && form.planId && (
         <AvisoMembresiasVigentes estado={vigentes} alumnoNombre={alumnoSel?.nombre || alumnoQuery}
-          acepta={aceptaAvisoCruce} onAcepta={setAceptaAvisoCruce} />
+          acepta={aceptaAvisoCruce} onAcepta={setAceptaAvisoCruce} onRenovar={setRenovando} />
       )}
 
       <InicioMembresiaSelector
@@ -270,46 +296,21 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
       {planSeleccionado && (
         <p className="text-sm text-gray-600">Total contratado: <strong>${totalContratado.toFixed(2)}</strong></p>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            {esEfectivo ? 'Recibido en efectivo (opcional)' : 'Pago inicial (opcional)'}
-          </label>
-          <input min="0" max="99999999.99" className="input" type="number" step="0.01" value={form.montoPagoInicial} onChange={(e) => setForm({ ...form, montoPagoInicial: e.target.value })} />
-          {totalContratado > 0 && !form.montoPagoInicial && (
-            <button type="button" className="text-xs text-brand-600 hover:underline mt-1"
-              onClick={() => setForm({ ...form, montoPagoInicial: String(totalContratado) })}>
-              Cobrar exacto (${totalContratado.toFixed(2)})
-            </button>
-          )}
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Método</label>
-          <select className="input" value={form.metodoPago} onChange={(e) => setForm({ ...form, metodoPago: e.target.value })}>
-            <option value="EFECTIVO">Efectivo</option>
-            <option value="TARJETA">Tarjeta</option>
-            <option value="TRANSFERENCIA">Transferencia</option>
-            <option value="OTRO">Otro</option>
-          </select>
-        </div>
-      </div>
-      {cambio > 0 && (
-        <div className="flex justify-between items-center bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-          <span className="text-sm text-emerald-800">Cambio a entregar</span>
-          <span className="text-xl font-bold text-emerald-700">${cambio.toFixed(2)}</span>
-        </div>
-      )}
-      {!esEfectivo && recibido > totalContratado && (
-        <p className="text-xs text-red-600">Con {form.metodoPago.toLowerCase()} no hay cambio: el pago no puede pasar de ${totalContratado.toFixed(2)}.</p>
-      )}
-      {planSeleccionado && !planSeleccionado.permiteAbonos && (
+      <CamposCobro total={totalContratado} monto={form.montoPagoInicial} metodoPago={form.metodoPago} opcional conCredito
+        onChange={({ monto, metodoPago }) => { if (metodoPago !== form.metodoPago) setCredito(CREDITO_VACIO); setForm((f) => ({ ...f, montoPagoInicial: monto, metodoPago })); }}>
+        {alumnoSel && planSeleccionado
+          ? <PanelCreditoPos key={alumnoSel.id} total={totalContratado} valor={credito} onChange={setCredito} corteAbierto={!!corteAbierto}
+              alumnoFijo={{ id: alumnoSel.id, nombre: alumnoSel.nombre }} concepto="membresía" />
+          : <p className="text-sm text-amber-700">Primero elige al alumno y el plan.</p>}
+      </CamposCobro>
+      {planSeleccionado && !planSeleccionado.permiteAbonos && !aCredito && (
         <p className="text-xs text-gray-400">Este plan no permite abonos: deja el pago inicial en 0 para cobrar despues, o cubre el total.</p>
       )}
       <div className="flex gap-2 mt-2">
         {onCancel && <button type="button" className="btn-secondary flex-1" onClick={onCancel}>Cancelar</button>}
         <button className="btn-primary flex-1"
-          disabled={submitting || !corteAbierto || vigentes.bloqueado || !!errorDescuentoPlan(planSeleccionado, form.descuento) || (vigentes.requiereAviso && !aceptaAvisoCruce)}>
-          {submitting ? 'Registrando...' : 'Registrar'}
+          disabled={submitting || !puedeCobrar || (aCredito && (!credito.cuenta || !!credito.cuenta.bloqueo)) || vigentes.bloqueado || !!errorDescuentoPlan(planSeleccionado, form.descuento) || (vigentes.requiereAviso && !aceptaAvisoCruce)}>
+          {submitting ? 'Registrando...' : aCredito ? 'Registrar a crédito' : 'Registrar'}
         </button>
       </div>
     </form>

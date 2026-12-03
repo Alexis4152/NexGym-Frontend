@@ -14,6 +14,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import Alumnos from './pages/Alumnos.jsx';
 import AlumnoDetalle from './pages/AlumnoDetalle.jsx';
 import Membresias from './pages/Membresias.jsx';
+import MembresiasAlumno from './pages/MembresiasAlumno.jsx';
 import Planes from './pages/Planes.jsx';
 import Disciplinas from './pages/Disciplinas.jsx';
 import Instructores from './pages/Instructores.jsx';
@@ -126,6 +127,7 @@ export default function App() {
 
         {/* Membresias y cobranza */}
         <Route path="/membresias" element={<PrivateRoute section="MEMBRESIAS"><Membresias /></PrivateRoute>} />
+        <Route path="/membresias/alumno/:id" element={<PrivateRoute section="MEMBRESIAS"><MembresiasAlumno /></PrivateRoute>} />
         <Route path="/planes" element={<PrivateRoute section="MEMBRESIAS"><Planes /></PrivateRoute>} />
 
         {/* Gestion deportiva */}

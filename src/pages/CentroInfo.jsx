@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import * as centrosApi from '../api/centros';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotify } from '../context/NotifyContext.jsx';
@@ -11,8 +12,26 @@ import { prepararImagen, errorSubirImagen } from '../utils/imagenes.js';
 // El backend manda `domicilio` null mientras no se capture; el formulario siempre trabaja con un objeto.
 const conDomicilio = (c) => ({ ...c, domicilio: domicilioDesde(c.domicilio), direccionAnterior: !c.domicilio && c.direccion ? c.direccion : '' });
 
+const PESTANAS = [
+  { id: 'general', label: '🏢 General' },
+  { id: 'tienda', label: '🛍️ Tienda en línea' },
+  { id: 'pagos', label: '🏦 Pagos en línea' },
+  { id: 'creditos', label: '📒 Créditos' },
+  { id: 'caja', label: '💰 Caja' },
+  { id: 'notificaciones', label: '🔔 Notificaciones' },
+  { id: 'operacion', label: '📅 Días de operación' },
+];
+
 export default function CentroInfo() {
-  const { user, actingCentroId, hasPermiso } = useAuth();
+  // Lo capturado vive en form: al cambiar de pestaña no se pierde, y Guardar guarda todas.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = PESTANAS.some((p) => p.id === searchParams.get('tab')) ? searchParams.get('tab') : 'general';
+  const setTab = (id) => setSearchParams(id === 'general' ? {} : { tab: id }, { replace: true });
+  const cambiarCuenta = (cambios) => setForm((f) => ({ ...f, transferencia: { activa: false, ...f.transferencia, ...cambios } }));
+  const { user, actingCentroId, hasPermiso, isSuperAdmin, isSupervisor } = useAuth();
+  // Las reglas de los creditos solo las cambia el dueño (el backend tambien lo valida).
+  const esDueno = isSuperAdmin || isSupervisor;
+  const numeroONull = (v) => (v === '' || v == null ? null : Number(v));
   const puedeConfigurarDescuentos = hasPermiso('DESCUENTOS_CONFIGURAR');
   const [form, setForm] = useState(null);
   const [subiendoLogo, setSubiendoLogo] = useState(false);
@@ -30,14 +49,30 @@ export default function CentroInfo() {
     setDomicilioErrors(errs);
     if (Object.keys(errs).length) {
       notify('El domicilio del centro es obligatorio: completa los campos marcados', 'error');
-      document.getElementById('domicilio-centro')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTab('general');
+      setTimeout(() => document.getElementById('domicilio-centro')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+      return;
+    }
+    // Lo obligatorio de otras pestañas: el navegador no lo revisa si no estan a la vista.
+    if (form.creditosActivo && (form.creditoInteresVenta === '' || form.creditoInteresDeuda === '')) {
+      setTab('creditos');
+      notify('Captura el porcentaje de interés, o quita la casilla', 'error');
+      return;
+    }
+    const cuenta = form.transferencia;
+    if (cuenta?.activa && (!cuenta.banco?.trim() || !cuenta.titular?.trim() || (!cuenta.clabe && !cuenta.cuenta))) {
+      setTab('pagos');
+      notify('Para recibir transferencias captura el banco, el titular y la CLABE (o la cuenta)', 'error');
       return;
     }
     if (!(await confirmarGuardado(confirmDialog, { editando: true, que: 'la configuración del centro', nombre: form.nombre }))) return;
     try {
       const payload = {
         ...form,
-        creditoLimiteAlumno: form.creditoLimiteAlumno === '' || form.creditoLimiteAlumno == null ? null : Number(form.creditoLimiteAlumno),
+        creditoLimiteAlumno: numeroONull(form.creditoLimiteAlumno),
+        creditoInteresVenta: numeroONull(form.creditoInteresVenta),
+        creditoInteresDeuda: numeroONull(form.creditoInteresDeuda),
+        creditoInteresDeudaDias: numeroONull(form.creditoInteresDeuda) ? numeroONull(form.creditoInteresDeudaDias) ?? 30 : null,
       };
       const { data } = await centrosApi.updateCentro(centroId, payload);
       setForm(conDomicilio(data.data));
@@ -48,7 +83,11 @@ export default function CentroInfo() {
     } catch (err) {
       const errsServidor = erroresDomicilioDelServidor(err.response?.data?.data);
       setDomicilioErrors(errsServidor);
-      notify(Object.values(errsServidor)[0] || err.response?.data?.message || 'No se pudo guardar', 'error');
+      const datos = err.response?.data?.data;
+      const otro = datos && typeof datos === 'object' && !Array.isArray(datos) ? Object.entries(datos)[0] : null;
+      if (Object.keys(errsServidor).length) setTab('general');
+      else if (otro?.[0].startsWith('transferencia')) setTab('pagos');
+      notify(Object.values(errsServidor)[0] || otro?.[1] || err.response?.data?.message || 'No se pudo guardar', 'error');
     }
   }
 
@@ -80,7 +119,16 @@ export default function CentroInfo() {
   return (
     <div>
       <h1 className="text-xl font-bold text-gray-800 mb-6">Configuracion del centro</h1>
-      <form onSubmit={handleSubmit} className="card max-w-xl space-y-4">
+      <div role="tablist" aria-label="Secciones de la configuración" className="flex flex-wrap gap-1 border-b border-gray-200 mb-4 max-w-4xl">
+        {PESTANAS.map((p) => (
+          <button key={p.id} type="button" role="tab" aria-selected={tab === p.id} onClick={() => setTab(p.id)}
+            className={'px-3 pb-2 pt-1 text-sm whitespace-nowrap border-b-2 ' + (tab === p.id ? 'border-brand-600 text-brand-700 font-medium' : 'border-transparent text-gray-500 hover:text-gray-700')}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <form onSubmit={handleSubmit} className="card max-w-3xl space-y-4">
+        {tab === 'general' && <div className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
           <input maxLength={150} className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
@@ -126,8 +174,8 @@ export default function CentroInfo() {
           </div>
           <p className="text-xs text-gray-400 mt-1">Aparece en el menú lateral, en el catálogo público y en el folleto/QR de apartados. PNG, JPG o WEBP; de preferencia cuadrado.</p>
         </div>
-
-        <hr className="border-gray-100" />
+        </div>}
+        {tab === 'tienda' && <div className="space-y-4">
         <h2 className="font-semibold text-gray-800">Tienda de apartados</h2>
         <label className="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={form.apartadosActivo} onChange={(e) => setForm({ ...form, apartadosActivo: e.target.checked })} />
@@ -163,8 +211,133 @@ export default function CentroInfo() {
           Si ambos quedan vacios, no se podran aplicar descuentos al confirmar un apartado.
           {!puedeConfigurarDescuentos && ' Solo el dueño, o a quien el le de permiso, puede cambiarlos.'}
         </p>
+        </div>}
+        {tab === 'pagos' && <div className="space-y-4">
+          <h2 className="font-semibold text-gray-800">Anticipo por transferencia</h2>
+          <p className="text-sm text-gray-500">Tus clientes verán esta cuenta al apartar una membresía en la tienda en línea.{!esDueno && ' 🔒 Solo el dueño puede cambiarla.'}</p>
+          <fieldset disabled={!esDueno} className="space-y-3">
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={!!form.transferencia?.activa} onChange={(e) => cambiarCuenta({ activa: e.target.checked })} />
+              Recibir anticipos por transferencia
+            </label>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Banco</label>
+                <input className="input" maxLength={80} aria-label="Banco" value={form.transferencia?.banco || ''} onChange={(e) => cambiarCuenta({ banco: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Titular de la cuenta</label>
+                <input className="input" maxLength={150} aria-label="Titular de la cuenta" value={form.transferencia?.titular || ''} onChange={(e) => cambiarCuenta({ titular: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">CLABE (18 números)</label>
+                <input className="input" inputMode="numeric" maxLength={18} aria-label="CLABE" value={form.transferencia?.clabe || ''} onChange={(e) => cambiarCuenta({ clabe: e.target.value.replace(/\D/g, '') })} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Cuenta o tarjeta (opcional)</label>
+                <input className="input" inputMode="numeric" maxLength={30} aria-label="Cuenta o tarjeta" value={form.transferencia?.cuenta || ''} onChange={(e) => cambiarCuenta({ cuenta: e.target.value.replace(/\D/g, '') })} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Instrucciones para el cliente (opcional)</label>
+              <textarea className="input" rows={2} maxLength={300} value={form.transferencia?.instrucciones || ''} onChange={(e) => cambiarCuenta({ instrucciones: e.target.value })} />
+            </div>
+          </fieldset>
+          {isSuperAdmin && (
+            <div className="border-t border-gray-100 pt-4">
+              <h2 className="font-semibold text-gray-800 mb-1">Pago con tarjeta en membresías</h2>
+              <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
+                <input type="checkbox" className="mt-1" checked={!!form.apartadosPagoTarjeta} onChange={(e) => setForm({ ...form, apartadosPagoTarjeta: e.target.checked })} />
+                <span>
+                  Permitir pagar membresías con tarjeta
+                  <span className="block text-xs text-amber-700">Solo el super administrador ve esta opción. Aplica al registrar, renovar, abonar, dar de alta un apartado y en el anticipo de la tienda en línea. En la tienda todavía no hay un banco conectado: no se cobra de verdad, pero el anticipo se registra como pagado.</span>
+                </span>
+              </label>
+            </div>
+          )}
+        </div>}
+        {tab === 'creditos' && <div className="space-y-4">
+        <div className="">
+          {!esDueno && <p className="text-xs text-gray-500 mb-2">🔒 Solo el dueño puede cambiar las reglas de los créditos.</p>}
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" className="mt-1" disabled={!esDueno} checked={!!form.creditosActivo} onChange={(e) => setForm({ ...form, creditosActivo: e.target.checked })} />
+            <span>
+              <span className="text-sm font-medium text-gray-700">Créditos (fiado) a alumnos</span>
+              <span className="block text-xs text-gray-400">
+                En el punto de venta aparece «Crédito»: se escanea el QR del alumno, puede dejar un pago y el resto queda a su cuenta.
+                En Ventas y tienda aparece «Créditos» para ver quién debe y cobrar.
+              </span>
+            </span>
+          </label>
+          {form.creditosActivo && (
+            <fieldset disabled={!esDueno} className="mt-3 ml-6">
+              <p className="text-xs text-gray-600 bg-brand-50 rounded-lg px-3 py-2 mb-3">Elige en <strong>Alumnos</strong> quién puede comprar a crédito, y en <strong>Usuarios</strong> o <strong>Roles</strong> quién puede venderlo.</p>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Deuda máxima por alumno (opcional)</label>
+              <input type="number" min="0" step="0.01" max="9999999999.99" className="input w-48" placeholder="Sin límite"
+                value={form.creditoLimiteAlumno ?? ''} onChange={(e) => setForm({ ...form, creditoLimiteAlumno: e.target.value })} />
+              <p className="text-xs text-gray-400 mt-1">Si una venta deja al alumno debiendo más de esto, no se permite (puede dejar un pago mayor). Vacío = sin límite.
+                Si ya llegó a su límite, tiene que abonar antes de llevarse algo más.</p>
 
-        <hr className="border-gray-100" />
+              <p className="text-sm font-medium text-gray-700 mt-4 mb-1">Interés (opcional)</p>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input type="checkbox" className="mt-1" checked={form.creditoInteresVenta != null}
+                  onChange={(e) => setForm({ ...form, creditoInteresVenta: e.target.checked ? '' : null })} />
+                <span>
+                  <span className="text-sm text-gray-700">Cobrar interés en los productos</span>
+                  <span className="block text-xs text-gray-400">Se suma una vez por compra, sobre lo que se lleva a crédito (sin contar lo que deja pagado).</span>
+                </span>
+              </label>
+              {form.creditoInteresVenta != null && (
+                <div className="ml-6 mt-1 flex items-center gap-2 text-sm text-gray-700">
+                  <input type="number" min="0.01" max="100" step="0.01" required className="input w-28" aria-label="Interés en productos"
+                    value={form.creditoInteresVenta} onChange={(e) => setForm({ ...form, creditoInteresVenta: e.target.value })} /> %
+                </div>
+              )}
+              <label className="flex items-start gap-2 cursor-pointer mt-3">
+                <input type="checkbox" className="mt-1" checked={form.creditoInteresDeuda != null}
+                  onChange={(e) => setForm({ ...form, creditoInteresDeuda: e.target.checked ? '' : null, creditoInteresDeudaDias: e.target.checked ? 30 : null })} />
+                <span>
+                  <span className="text-sm text-gray-700">Cobrar interés en la deuda</span>
+                  <span className="block text-xs text-gray-400">
+                    Se suma solo, cada cierto número de días, sobre las compras que sigan sin pagarse. No cobra interés sobre interés ni días anteriores a activarlo.
+                  </span>
+                </span>
+              </label>
+              {form.creditoInteresDeuda != null && (
+                <div className="ml-6 mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-700">
+                  <input type="number" min="0.01" max="100" step="0.01" required className="input w-28" aria-label="Interés en la deuda"
+                    value={form.creditoInteresDeuda} onChange={(e) => setForm({ ...form, creditoInteresDeuda: e.target.value })} /> % cada
+                  <input type="number" min="1" max="365" step="1" required className="input w-24" aria-label="Cada cuántos días"
+                    value={form.creditoInteresDeudaDias ?? ''} onChange={(e) => setForm({ ...form, creditoInteresDeudaDias: e.target.value })} /> días
+                </div>
+              )}
+            </fieldset>
+          )}
+        </div>
+        </div>}
+        {tab === 'caja' && <div className="space-y-4">
+        <h2 className="font-semibold text-gray-800">Caja</h2>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Cierre automatico de cortes (hora)</label>
+          <input type="time" className="input w-40" value={form.horaCierreAutomaticoCorte ? form.horaCierreAutomaticoCorte.slice(0, 5) : ''}
+            onChange={(e) => setForm({ ...form, horaCierreAutomaticoCorte: e.target.value || null })} />
+          <p className="text-xs text-gray-400 mt-1">
+            Si al llegar esta hora alguien dejo un corte de caja abierto, el sistema lo cierra solo (sin contar: se entrega el efectivo esperado, marcado como "Sistema").
+            Vacio = desactivado.
+          </p>
+        </div>
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input type="checkbox" className="mt-1" checked={!!form.conteoCiego} onChange={(e) => setForm({ ...form, conteoCiego: e.target.checked })} />
+          <span>
+            <span className="text-sm font-medium text-gray-700">Conteo ciego</span>
+            <span className="block text-xs text-gray-400">
+              Mientras su corte está abierto, el cajero no ve cuánto efectivo debería haber: cuenta y cierra, y lo ve hasta después.
+              Dueño y administradores siempre lo ven.
+            </span>
+          </span>
+        </label>
+        </div>}
+        {tab === 'notificaciones' && <div className="space-y-4">
         <h2 className="font-semibold text-gray-800">Notificaciones</h2>
         <label className="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={form.notificacionesMembresiaActivo}
@@ -201,8 +374,8 @@ export default function CentroInfo() {
             <p className="text-xs text-gray-400 mt-1">Vacio o 0 desactiva el recordatorio.</p>
           </div>
         </div>
-
-        <hr className="border-gray-100" />
+        </div>}
+        {tab === 'operacion' && <div className="space-y-4">
         <h2 className="font-semibold text-gray-800">Días de operación</h2>
         <div className="space-y-2">
           <label className="flex items-start gap-2 cursor-pointer">
@@ -221,53 +394,10 @@ export default function CentroInfo() {
             sigue contando en días calendario.
           </p>
         </div>
-
-        <hr className="border-gray-100" />
-        <h2 className="font-semibold text-gray-800">Caja</h2>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Cierre automatico de cortes (hora)</label>
-          <input type="time" className="input w-40" value={form.horaCierreAutomaticoCorte ? form.horaCierreAutomaticoCorte.slice(0, 5) : ''}
-            onChange={(e) => setForm({ ...form, horaCierreAutomaticoCorte: e.target.value || null })} />
-          <p className="text-xs text-gray-400 mt-1">
-            Si al llegar esta hora alguien dejo un corte de caja abierto, el sistema lo cierra solo (sin contar: se entrega el efectivo esperado, marcado como "Sistema").
-            Vacio = desactivado.
-          </p>
-        </div>
-        <label className="flex items-start gap-2 cursor-pointer">
-          <input type="checkbox" className="mt-1" checked={!!form.conteoCiego} onChange={(e) => setForm({ ...form, conteoCiego: e.target.checked })} />
-          <span>
-            <span className="text-sm font-medium text-gray-700">Conteo ciego</span>
-            <span className="block text-xs text-gray-400">
-              Mientras su corte está abierto, el cajero no ve cuánto efectivo debería haber: cuenta y cierra, y lo ve hasta después.
-              Dueño y administradores siempre lo ven.
-            </span>
-          </span>
-        </label>
-
-        <div className="border-t border-gray-100 pt-4">
-          <label className="flex items-start gap-2 cursor-pointer">
-            <input type="checkbox" className="mt-1" checked={!!form.creditosActivo} onChange={(e) => setForm({ ...form, creditosActivo: e.target.checked })} />
-            <span>
-              <span className="text-sm font-medium text-gray-700">Créditos (fiado) a alumnos</span>
-              <span className="block text-xs text-gray-400">
-                En el punto de venta aparece «Crédito»: se escanea el QR del alumno, puede dejar un pago y el resto queda a su cuenta.
-                En Ventas y tienda aparece «Créditos» para ver quién debe y cobrar.
-              </span>
-            </span>
-          </label>
-          {form.creditosActivo && (
-            <div className="mt-3 ml-6">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Deuda máxima por alumno (opcional)</label>
-              <input type="number" min="0" step="0.01" max="9999999999.99" className="input w-48" placeholder="Sin límite"
-                value={form.creditoLimiteAlumno ?? ''} onChange={(e) => setForm({ ...form, creditoLimiteAlumno: e.target.value })} />
-              <p className="text-xs text-gray-400 mt-1">Si una venta deja al alumno debiendo más de esto, no se permite (puede dejar un pago mayor). Vacío = sin límite.</p>
-            </div>
-          )}
-        </div>
-
+        </div>}
         <button className="btn-primary w-full mt-2">Guardar cambios</button>
       </form>
-      <DiasInhabilesCentro centroId={centroId} />
+      {tab === 'operacion' && <DiasInhabilesCentro centroId={centroId} />}
     </div>
   );
 }

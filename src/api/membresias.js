@@ -1,6 +1,9 @@
 import api from './axios';
 
 export const listMembresias = (page = 0, size = 20) => api.get('/membresias', { params: { page, size } });
+// Listado: un renglon por alumno con su membresia actual.
+export const listAlumnosConMembresia = (q = '', page = 0, size = 20) =>
+  api.get('/membresias/por-alumno', { params: { q: q || undefined, page, size } });
 export const listMembresiasPorAlumno = (alumnoId, page = 0, size = 20) =>
   api.get(`/membresias/alumno/${alumnoId}`, { params: { page, size } });
 export const listMembresiasVigentesPorAlumno = (alumnoId) => api.get(`/membresias/alumno/${alumnoId}/vigentes`);

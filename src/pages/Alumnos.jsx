@@ -3,12 +3,15 @@ import { PencilIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as alumnosApi from '../api/alumnos';
+import * as creditosApi from '../api/creditos';
+import { getCentroActual } from '../api/centros';
 import * as disciplinasApi from '../api/disciplinas';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import PhoneInput from '../components/PhoneInput.jsx';
+import CamposTelefonoAlumno, { erroresTelefonoAlumno, esMenor } from '../components/CamposTelefonoAlumno.jsx';
 import { generarQrDataUrl } from '../utils/qr.js';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 
@@ -20,6 +23,7 @@ const emptyForm = {
   nombre: '', fechaNacimiento: '', telefono: '', email: '',
   contactoEmergenciaNombre: '', contactoEmergenciaTelefono: '', observaciones: '',
   estado: 'ACTIVO', disciplinaIds: [], fotoUrl: null,
+  menorDeEdad: false, tutorNombre: '', telefonoCompartido: false,
 };
 
 const ESTADO_LABEL = { ACTIVO: 'Activo', INACTIVO: 'Inactivo', SUSPENDIDO: 'Suspendido' };
@@ -43,6 +47,27 @@ export default function Alumnos() {
   const puedeCrear = !esInstructor && hasPermiso('ALUMNOS_CREAR');
   const puedeEditar = !esInstructor && hasPermiso('ALUMNOS_EDITAR');
   const puedeDarBaja = !esInstructor && hasPermiso('ALUMNOS_BAJA');
+
+  // Credito: el dueño (o a quien le dio el permiso) decide aqui quien puede comprar a credito.
+  const [creditosActivo, setCreditosActivo] = useState(false);
+  useEffect(() => {
+    getCentroActual().then(({ data }) => setCreditosActivo(!!data.data?.creditosActivo)).catch(() => {});
+  }, []);
+  const decideCredito = creditosActivo && !esInstructor && hasPermiso('CREDITOS_AUTORIZAR');
+
+  async function handleCredito(a) {
+    const dar = !a.creditoAutorizado;
+    if (!(await confirmarAccion(confirmDialog,
+      dar ? `¿Permitir que ${a.nombre} compre a crédito?` : `¿Quitarle el crédito a ${a.nombre}? Lo que ya debe no cambia.`,
+      { title: dar ? 'Dar crédito' : 'Quitar crédito', confirmLabel: dar ? 'Sí, dar crédito' : 'Sí, quitar', danger: !dar }))) return;
+    try {
+      await creditosApi.autorizarCredito(a.id, dar);
+      notify(dar ? 'Crédito autorizado' : 'Crédito retirado', 'success');
+      load();
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudo cambiar el crédito', 'error');
+    }
+  }
 
   function handleImprimirQrNuevo() {
     const ventana = window.open('', '_blank', 'width=400,height=500');
@@ -92,6 +117,7 @@ export default function Alumnos() {
       nombre: a.nombre, fechaNacimiento: a.fechaNacimiento || '', telefono: a.telefono || '', email: a.email || '',
       contactoEmergenciaNombre: a.contactoEmergenciaNombre || '', contactoEmergenciaTelefono: a.contactoEmergenciaTelefono || '',
       observaciones: a.observaciones || '', estado: a.estado, disciplinaIds: a.disciplinaIds || [], fotoUrl: a.fotoUrl || null,
+      menorDeEdad: !!a.menorDeEdad, tutorNombre: a.tutorNombre || '', telefonoCompartido: !!a.telefonoCompartido,
     });
     setErrors({});
     setModal({ editing: a.id });
@@ -130,6 +156,11 @@ export default function Alumnos() {
       setErrors({ nombre: 'El nombre es obligatorio' });
       return;
     }
+    const faltan = erroresTelefonoAlumno(form);
+    if (Object.keys(faltan).length) {
+      setErrors(faltan);
+      return;
+    }
     const payload = { ...form, fechaNacimiento: form.fechaNacimiento || null };
     if (!(await confirmarGuardado(confirmDialog, { editando: !!modal.editing, que: 'al alumno', nombre: form.nombre }))) return;
     try {
@@ -152,6 +183,7 @@ export default function Alumnos() {
       }
     } catch (err) {
       setErrors(err.response?.data?.data || {});
+      notify(Object.values(err.response?.data?.data || {})[0] || err.response?.data?.message || 'No se pudo guardar al alumno', 'error');
     }
   }
 
@@ -190,6 +222,7 @@ export default function Alumnos() {
               <th>Disciplinas</th>
               <th>Estado</th>
               <th>Ingreso</th>
+              {decideCredito && <th>Crédito</th>}
               <th></th>
             </tr>
           </thead>
@@ -206,6 +239,17 @@ export default function Alumnos() {
                   <span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[a.estado]}>{ESTADO_LABEL[a.estado]}</span>
                 </td>
                 <td className="text-gray-500">{a.fechaIngreso}</td>
+                {decideCredito && (
+                  <td>
+                    <button type="button" role="switch" aria-checked={a.creditoAutorizado} aria-label={`Crédito de ${a.nombre}`}
+                      onClick={() => handleCredito(a)} className="inline-flex items-center gap-2">
+                      <span className={'w-9 h-5 rounded-full p-0.5 transition-colors ' + (a.creditoAutorizado ? 'bg-emerald-500' : 'bg-gray-300')}>
+                        <span className={'block w-4 h-4 rounded-full bg-white transition-transform ' + (a.creditoAutorizado ? 'translate-x-4' : '')} />
+                      </span>
+                      <span className={'text-xs ' + (a.creditoAutorizado ? 'text-emerald-700 font-semibold' : 'text-gray-500')}>{a.creditoAutorizado ? 'Sí' : 'No'}</span>
+                    </button>
+                  </td>
+                )}
                 <td className="text-right">
                   <div className="inline-flex gap-1.5 justify-end">
                     {puedeEditar && <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEdit(a)} />}
@@ -218,7 +262,7 @@ export default function Alumnos() {
             ))}
             {pageData.content.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-6 text-center text-gray-400">
+                <td colSpan={decideCredito ? 6 : 5} className="py-6 text-center text-gray-400">
                   Sin resultados
                 </td>
               </tr>
@@ -252,15 +296,12 @@ export default function Alumnos() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de nacimiento</label>
-                <input type="date" className="input" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value })} />
+                <input type="date" className="input" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value, ...(e.target.value ? { menorDeEdad: esMenor(e.target.value), ...(esMenor(e.target.value) ? {} : { tutorNombre: '', telefonoCompartido: false }) } : {}) })} />
               </div>
             </div>
+            <CamposTelefonoAlumno valor={form} errors={errors} onChange={(c) => setForm((f) => ({ ...f, ...c }))} />
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Telefono</label>
-                <PhoneInput value={form.telefono} onChange={(v) => setForm({ ...form, telefono: v })} />
-              </div>
-              <div>
+              <div className="col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Correo</label>
                 <input maxLength={150} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>

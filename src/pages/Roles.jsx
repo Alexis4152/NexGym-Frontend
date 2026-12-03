@@ -17,7 +17,7 @@ const PERMISOS_POR_MODULO = [
   { modulo: 'Caja', permisos: ['CAJA_VER', 'CAJA_ABRIR', 'CAJA_MOVIMIENTO', 'CAJA_CERRAR'] },
   { modulo: 'Inventario', permisos: ['INVENTARIO_VER', 'INVENTARIO_CREAR', 'INVENTARIO_EDITAR', 'INVENTARIO_ENTRADA', 'INVENTARIO_AJUSTE_NEGATIVO'] },
   { modulo: 'Ventas', permisos: ['VENTAS_VER', 'VENTAS_CREAR', 'VENTAS_CANCELAR'] },
-  { modulo: 'Créditos (fiado)', permisos: ['CREDITOS_VER', 'CREDITOS_OTORGAR', 'CREDITOS_COBRAR'] },
+  { modulo: 'Créditos (fiado)', permisos: ['CREDITOS_VER', 'CREDITOS_COBRAR', 'CREDITOS_OTORGAR', 'CREDITOS_AUTORIZAR'] },
   { modulo: 'Apartados', permisos: ['APARTADOS_VER', 'APARTADOS_GESTIONAR', 'APARTADOS_CANCELAR'] },
   { modulo: 'Clases', permisos: ['CLASES_VER', 'CLASES_CREAR', 'CLASES_EDITAR', 'CLASES_CANCELAR', 'INSTALACIONES_ADMINISTRAR'] },
   { modulo: 'Asistencias', permisos: ['ASISTENCIAS_VER', 'ASISTENCIAS_REGISTRAR'] },
@@ -37,7 +37,7 @@ const LABEL_PERMISO = {
   INVENTARIO_VER: 'Ver', INVENTARIO_CREAR: 'Crear articulos', INVENTARIO_EDITAR: 'Editar articulos',
   INVENTARIO_ENTRADA: 'Registrar entradas', INVENTARIO_AJUSTE_NEGATIVO: 'Quitar piezas (ajuste negativo)',
   VENTAS_VER: 'Ver', VENTAS_CREAR: 'Vender', VENTAS_CANCELAR: 'Cancelar venta',
-  CREDITOS_VER: 'Ver cuentas', CREDITOS_OTORGAR: 'Vender a crédito', CREDITOS_COBRAR: 'Cobrar abonos',
+  CREDITOS_VER: 'Ver cuentas', CREDITOS_OTORGAR: 'Vender a crédito (lo da el dueño)', CREDITOS_AUTORIZAR: 'Decidir qué alumnos tienen crédito (lo da el dueño)', CREDITOS_COBRAR: 'Cobrar abonos',
   APARTADOS_VER: 'Ver', APARTADOS_GESTIONAR: 'Confirmar/completar', APARTADOS_CANCELAR: 'Cancelar',
   CLASES_VER: 'Ver', CLASES_CREAR: 'Crear', CLASES_EDITAR: 'Editar', CLASES_CANCELAR: 'Cancelar/desactivar',
   INSTALACIONES_ADMINISTRAR: 'Administrar instalaciones',
@@ -53,7 +53,7 @@ const NIVEL_LABEL = { SUPER_ADMIN: 'Plataforma', SUPERVISOR: 'Dueño', ADMIN: 'A
 const RANGO = { SUPER_ADMIN: 0, SUPERVISOR: 1, ADMIN: 2, OPERATIVO: 3 };
 const PERMISOS_DE_ROLES = ['ROLES_VER', 'ROLES_ADMINISTRAR'];
 // Espejo de Permiso#otorgaSoloElDueno: solo el Dueño (o la plataforma) los da o los quita.
-const PERMISOS_SOLO_DUENO = ['DESCUENTOS_CONFIGURAR', 'DESCUENTOS_APLICAR'];
+const PERMISOS_SOLO_DUENO = ['DESCUENTOS_CONFIGURAR', 'DESCUENTOS_APLICAR', 'CREDITOS_OTORGAR', 'CREDITOS_AUTORIZAR'];
 
 // Roles y permisos, homologado con DemoPV (pages/Roles): solo el SUPER_ADMIN crea roles nuevos;
 // el Dueño (o quien administre roles) da y quita secciones/permisos a los roles de nivel

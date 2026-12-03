@@ -23,13 +23,17 @@ export function useMembresiasVigentes(alumnoId, planId) {
 }
 
 /** Aviso para recepcion: bloqueo si es el mismo plan, o aviso de horarios con casilla obligatoria. */
-export default function AvisoMembresiasVigentes({ estado, alumnoNombre, acepta, onAcepta }) {
+export default function AvisoMembresiasVigentes({ estado, alumnoNombre, acepta, onAcepta, onRenovar }) {
   const { mismoPlan, otras } = estado;
   if (mismoPlan) {
     return (
       <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-sm text-red-800">
         {alumnoNombre || 'El alumno'} ya tiene una membresía {ESTADO[mismoPlan.estado] || 'vigente'} de este plan
         («{mismoPlan.planNombre}»). No se puede registrar dos veces; para extenderla usa <strong>Renovar</strong>.
+        {onRenovar && mismoPlan.motivoNoRenovable && <p className="mt-2 font-medium">{mismoPlan.motivoNoRenovable}.</p>}
+        {onRenovar && (
+          <button type="button" className="btn-primary w-full mt-2" disabled={!!mismoPlan.motivoNoRenovable} onClick={() => onRenovar(mismoPlan)}>Renovar y cobrar</button>
+        )}
       </div>
     );
   }

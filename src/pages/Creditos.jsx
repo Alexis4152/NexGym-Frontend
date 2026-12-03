@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as creditosApi from '../api/creditos';
-import * as cortesCajaApi from '../api/cortesCaja';
+import AbonoModal from '../components/AbonoModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
@@ -12,18 +12,14 @@ import { confirmarAccion } from '../utils/confirmaciones.js';
 const fmt = (n) => `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fecha = (d) => (d ? new Date(d).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const METODO = { EFECTIVO: 'Efectivo', TARJETA: 'Tarjeta', TRANSFERENCIA: 'Transferencia' };
-const METODOS_ABONO = [
-  { value: 'EFECTIVO', label: '💵 Efectivo' },
-  { value: 'TARJETA', label: '💳 Tarjeta' },
-  { value: 'TRANSFERENCIA', label: '🏦 Transfer.' },
-];
 
 // Modulo "Creditos" (fiado): quien debe, cuanto y su historial; desde aqui se cobran abonos.
 // Solo aparece si el centro lo activa en Configuracion del centro.
 export default function Creditos() {
-  const { hasPermiso, isEncargadoOSuperior, isSuperAdmin } = useAuth();
+  const { hasPermiso, isEncargadoOSuperior, isSuperAdmin, isSupervisor } = useAuth();
   const { notify } = useNotify();
   const puedeCobrar = hasPermiso('CREDITOS_COBRAR');
+  const esDueno = isSuperAdmin || isSupervisor;
   const esAdmin = isSuperAdmin || isEncargadoOSuperior;
   const [q, setQ] = useState('');
   const [resumen, setResumen] = useState(null);
@@ -71,7 +67,7 @@ export default function Creditos() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-800">Créditos</h1>
-          <p className="text-sm text-gray-500">Lo que deben los alumnos por compras a crédito en el punto de venta.</p>
+          <p className="text-sm text-gray-500">Lo que deben los alumnos por compras y renovaciones a crédito.</p>
         </div>
         <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-2 text-right">
           <p className="text-xs font-semibold text-amber-800 uppercase tracking-wide">Por cobrar</p>
@@ -127,7 +123,7 @@ export default function Creditos() {
       </div>
 
       {detalle && (
-        <DetalleCuenta detalle={detalle} puedeCobrar={puedeCobrar} esAdmin={esAdmin} onClose={() => setDetalle(null)}
+        <DetalleCuenta detalle={detalle} esDueno={esDueno} puedeCobrar={puedeCobrar} esAdmin={esAdmin} onClose={() => setDetalle(null)}
           onAbonar={() => setAbonando({ alumnoId: detalle.cuenta.alumnoId, nombre: detalle.cuenta.nombre, saldo: detalle.cuenta.saldo })}
           onCambio={() => { verDetalle(detalle.cuenta.alumnoId); cargar(); }} />
       )}
@@ -136,7 +132,7 @@ export default function Creditos() {
   );
 }
 
-function DetalleCuenta({ detalle, puedeCobrar, esAdmin, onClose, onAbonar, onCambio }) {
+function DetalleCuenta({ detalle, esDueno, puedeCobrar, esAdmin, onClose, onAbonar, onCambio }) {
   const { notify, confirmDialog } = useNotify();
   const { cuenta, movimientos } = detalle;
   const [cancelando, setCancelando] = useState(null);
@@ -144,11 +140,15 @@ function DetalleCuenta({ detalle, puedeCobrar, esAdmin, onClose, onAbonar, onCam
 
   async function cancelar() {
     if (!motivo.trim()) { notify('Escribe el motivo', 'error'); return; }
-    if (!(await confirmarAccion(confirmDialog, `¿Cancelar el abono de ${fmt(cancelando.monto)}? Se le regresa ese dinero.`,
-      { title: 'Cancelar abono', confirmLabel: 'Sí, cancelar', danger: true }))) return;
+    const esInteres = cancelando.tipo === 'INTERES';
+    if (!(await confirmarAccion(confirmDialog, esInteres
+      ? `¿Perdonar el interés de ${fmt(cancelando.monto)}? Se resta de su deuda.`
+      : `¿Cancelar el abono de ${fmt(cancelando.monto)}? Se le regresa ese dinero.`,
+      { title: esInteres ? 'Perdonar interés' : 'Cancelar abono', confirmLabel: esInteres ? 'Sí, perdonar' : 'Sí, cancelar', danger: true }))) return;
     try {
-      await creditosApi.cancelarAbono(cancelando.id, motivo.trim());
-      notify('Abono cancelado', 'success');
+      if (esInteres) await creditosApi.perdonarInteres(cancelando.id, motivo.trim());
+      else await creditosApi.cancelarAbono(cancelando.id, motivo.trim());
+      notify(esInteres ? 'Interés perdonado' : 'Abono cancelado', 'success');
       setCancelando(null);
       setMotivo('');
       onCambio();
@@ -163,6 +163,7 @@ function DetalleCuenta({ detalle, puedeCobrar, esAdmin, onClose, onAbonar, onCam
         <div>
           <p className="text-xs text-gray-500">Debe</p>
           <p className="text-3xl font-extrabold text-amber-700">{fmt(cuenta.saldo)}</p>
+          {!cuenta.autorizado && <p className="text-xs font-semibold text-red-700">Sin crédito autorizado: ya no puede llevarse más a crédito</p>}
           {cuenta.limite != null && <p className="text-xs text-gray-500">Límite {fmt(cuenta.limite)} · disponible {fmt(cuenta.disponible)}</p>}
         </div>
         {puedeCobrar && Number(cuenta.saldo) > 0 && <button type="button" className="btn-primary" onClick={onAbonar}>Registrar abono</button>}
@@ -183,19 +184,22 @@ function DetalleCuenta({ detalle, puedeCobrar, esAdmin, onClose, onAbonar, onCam
               <tr key={m.id} className={'border-b border-gray-50 align-top ' + (m.cancelado ? 'opacity-50' : '')}>
                 <td className="py-2 text-gray-500 whitespace-nowrap">{fecha(m.createdAt)}</td>
                 <td>
-                  <span className={'px-2 py-0.5 rounded-full text-xs mr-1 ' + (m.tipo === 'CARGO' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800')}>
-                    {m.tipo === 'CARGO' ? 'Compra' : `Abono · ${METODO[m.metodoPago] || m.metodoPago}`}
+                  <span className={'px-2 py-0.5 rounded-full text-xs mr-1 ' + (m.tipo === 'ABONO' ? 'bg-emerald-100 text-emerald-800' : m.tipo === 'INTERES' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800')}>
+                    {m.tipo === 'CARGO' ? (m.pagoMembresiaId ? 'Membresía' : 'Compra') : m.tipo === 'INTERES' ? 'Interés' : `Abono · ${METODO[m.metodoPago] || m.metodoPago}`}
                   </span>
                   <span className="text-gray-700">{m.nota}</span>
                   {m.cancelado && <p className="text-xs text-red-600">Cancelado por {m.canceladoPorNombre}: {m.motivoCancelacion}</p>}
                 </td>
-                <td className="text-gray-600">{m.registradoPorNombre}</td>
-                <td className={'text-right font-semibold whitespace-nowrap ' + (m.tipo === 'CARGO' ? 'text-amber-700' : 'text-emerald-700')}>
-                  {m.tipo === 'CARGO' ? '+' : '−'}{fmt(m.monto)}
+                <td className="text-gray-600">{m.registradoPorNombre || 'Sistema'}</td>
+                <td className={'text-right font-semibold whitespace-nowrap ' + (m.tipo === 'ABONO' ? 'text-emerald-700' : 'text-amber-700')}>
+                  {m.tipo === 'ABONO' ? '−' : '+'}{fmt(m.monto)}
                 </td>
                 <td className="text-right">
                   {esAdmin && puedeCobrar && m.tipo === 'ABONO' && !m.cancelado && !m.ventaId && (
                     <IconButton icon={XCircleIcon} label="Cancelar abono" variant="danger" onClick={() => { setCancelando(m); setMotivo(''); }} />
+                  )}
+                  {esDueno && m.tipo === 'INTERES' && !m.cancelado && !m.ventaId && !m.pagoMembresiaId && (
+                    <IconButton icon={XCircleIcon} label="Perdonar interés" variant="danger" onClick={() => { setCancelando(m); setMotivo(''); }} />
                   )}
                 </td>
               </tr>
@@ -205,103 +209,14 @@ function DetalleCuenta({ detalle, puedeCobrar, esAdmin, onClose, onAbonar, onCam
       </div>
       {cancelando && (
         <div className="mt-4 border border-red-200 bg-red-50 rounded-lg p-3 space-y-2">
-          <p className="text-sm text-red-800">Cancelar el abono de {fmt(cancelando.monto)} del {fecha(cancelando.createdAt)}</p>
+          <p className="text-sm text-red-800">{cancelando.tipo === 'INTERES' ? 'Perdonar el interés' : 'Cancelar el abono'} de {fmt(cancelando.monto)} del {fecha(cancelando.createdAt)}</p>
           <input className="input" maxLength={300} placeholder="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           <div className="flex gap-2 justify-end">
             <button type="button" className="btn-secondary text-sm" onClick={() => setCancelando(null)}>No</button>
-            <button type="button" className="btn-danger text-sm" onClick={cancelar}>Cancelar abono</button>
+            <button type="button" className="btn-danger text-sm" onClick={cancelar}>{cancelando.tipo === 'INTERES' ? 'Perdonar interés' : 'Cancelar abono'}</button>
           </div>
         </div>
       )}
-    </Modal>
-  );
-}
-
-function AbonoModal({ cuenta, onClose, onRegistrado }) {
-  const { notify, confirmDialog } = useNotify();
-  const saldo = Number(cuenta.saldo);
-  const [monto, setMonto] = useState('');
-  const [metodo, setMetodo] = useState('EFECTIVO');
-  const [recibido, setRecibido] = useState('');
-  const [nota, setNota] = useState('');
-  const [corte, setCorte] = useState(undefined);
-  const [enviando, setEnviando] = useState(false);
-  const montoNum = monto === '' ? 0 : Number(monto);
-  const cambio = recibido === '' ? null : Number(recibido) - montoNum;
-
-  useEffect(() => {
-    cortesCajaApi.getCorteAbierto().then(({ data }) => setCorte(data.data)).catch(() => setCorte(null));
-  }, []);
-
-  async function enviar(e) {
-    e.preventDefault();
-    if (!(montoNum > 0)) { notify('Captura un monto mayor a cero', 'error'); return; }
-    if (montoNum > saldo) { notify(`El abono no puede ser mayor a lo que debe (${fmt(saldo)})`, 'error'); return; }
-    if (metodo === 'EFECTIVO' && !corte) { notify('Para cobrar en efectivo abre tu corte de caja', 'error'); return; }
-    if (metodo === 'EFECTIVO' && (recibido === '' || Number(recibido) < montoNum)) { notify('Captura con cuánto paga', 'error'); return; }
-    if (!(await confirmarAccion(confirmDialog,
-      `¿Registrar abono de ${fmt(montoNum)} de ${cuenta.nombre}? Quedará debiendo ${fmt(saldo - montoNum)}.`,
-      { title: 'Registrar abono', confirmLabel: 'Sí, registrar' }))) return;
-    setEnviando(true);
-    try {
-      await creditosApi.registrarAbono(cuenta.alumnoId, {
-        monto: montoNum, metodoPago: metodo,
-        montoRecibido: metodo === 'EFECTIVO' ? Number(recibido) : null,
-        nota: nota.trim() || null,
-      });
-      notify('Abono registrado', 'success');
-      onRegistrado();
-    } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo registrar el abono', 'error');
-    } finally {
-      setEnviando(false);
-    }
-  }
-
-  return (
-    <Modal title={`Abono de ${cuenta.nombre}`} onClose={onClose}>
-      <form onSubmit={enviar} className="space-y-3">
-        <div className="flex justify-between bg-amber-50 rounded-lg px-3 py-2">
-          <span className="text-sm text-amber-800">Debe</span><strong className="text-amber-800">{fmt(saldo)}</strong>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">¿Cuánto abona? *</label>
-          <div className="flex gap-2">
-            <input type="number" min="0" step="0.01" max={saldo} className="input" value={monto} autoFocus onChange={(e) => { setMonto(e.target.value); setRecibido(''); }} />
-            <button type="button" className="btn-secondary text-xs !px-3 shrink-0" onClick={() => { setMonto(String(saldo)); setRecibido(''); }}>Todo</button>
-          </div>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {METODOS_ABONO.map((m) => (
-            <button key={m.value} type="button" onClick={() => { setMetodo(m.value); setRecibido(''); }}
-              className={'py-2 rounded-lg text-sm font-semibold border-2 ' + (metodo === m.value ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50')}>
-              {m.label}
-            </button>
-          ))}
-        </div>
-        {metodo === 'EFECTIVO' && corte === null && (
-          <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">Para cobrar en efectivo <Link to="/cortes-caja" className="underline font-semibold">abre tu corte de caja</Link>: el dinero entra a tu caja.</p>
-        )}
-        {metodo === 'EFECTIVO' && corte && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">¿Con cuánto paga?</label>
-            <div className="flex gap-2">
-              <input type="number" min="0" step="0.01" className="input" value={recibido} onChange={(e) => setRecibido(e.target.value)} />
-              <button type="button" className="btn-secondary text-xs !px-3 shrink-0" onClick={() => setRecibido(String(montoNum))}>Exacto</button>
-            </div>
-            {cambio != null && (cambio < 0 ? <p className="text-xs text-red-600 mt-1">Falta {fmt(-cambio)}</p>
-              : <p className="text-sm text-emerald-700 font-semibold mt-1">Cambio: {fmt(cambio)}</p>)}
-          </div>
-        )}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Nota (opcional)</label>
-          <input className="input" maxLength={300} value={nota} onChange={(e) => setNota(e.target.value)} />
-        </div>
-        {montoNum > 0 && montoNum <= saldo && (
-          <div className="flex justify-between text-sm"><span className="text-gray-600">Quedará debiendo</span><strong>{fmt(saldo - montoNum)}</strong></div>
-        )}
-        <button className="btn-primary w-full" disabled={enviando}>{enviando ? 'Registrando...' : `Registrar abono${montoNum > 0 ? ` ${fmt(montoNum)}` : ''}`}</button>
-      </form>
     </Modal>
   );
 }

@@ -5,6 +5,7 @@ import { applyBrandColor } from '../utils/theme';
 import { describirPlan, planLleno } from '../utils/planes';
 import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
+import { prepararImagen, TIPOS_IMAGEN, MAX_IMAGE_MB } from '../utils/imagenes.js';
 import PublicFooter from '../components/PublicFooter.jsx';
 
 // Tienda publica de apartados (/tienda/:slug) -- la unica pantalla que un cliente visita SIN
@@ -117,6 +118,31 @@ const listaNombres = (nombres) =>
   `${nombres.join(', ')} ya no ${nombres.length === 1 ? 'está disponible' : 'están disponibles'}`;
 
 const emptyPlanCliente = { nombre: '', telefono: '', email: '', notas: '' };
+/** Cuenta del centro para transferir el anticipo, con botones para copiar. */
+function DatosCuenta({ datos, monto }) {
+  const [copiado, setCopiado] = useState('');
+  if (!datos) return null;
+  const copiar = (etiqueta, valor) => {
+    navigator.clipboard?.writeText(valor).then(() => { setCopiado(etiqueta); setTimeout(() => setCopiado(''), 2000); }).catch(() => {});
+  };
+  const filas = [['Banco', datos.banco], ['Titular', datos.titular], ['CLABE', datos.clabe, true], ['Cuenta o tarjeta', datos.cuenta, true]].filter((f) => f[1]);
+  return (
+    <div className="bg-brand-50 border border-brand-200 rounded-lg px-3 py-2 text-sm space-y-1">
+      <p className="font-semibold text-brand-900">Transfiere {fmt(monto)} a esta cuenta:</p>
+      {filas.map(([etiqueta, valor, copiable]) => (
+        <div key={etiqueta} className="flex justify-between items-center gap-3">
+          <span className="text-gray-600">{etiqueta}</span>
+          <span className="text-right font-medium text-gray-900 break-all">
+            {valor}
+            {copiable && <button type="button" className="ml-2 text-xs text-brand-700 underline" onClick={() => copiar(etiqueta, valor)}>{copiado === etiqueta ? '¡Copiado!' : 'Copiar'}</button>}
+          </span>
+        </div>
+      ))}
+      {datos.instrucciones && <p className="text-xs text-gray-600 pt-1">{datos.instrucciones}</p>}
+    </div>
+  );
+}
+
 const emptyTarjeta = { numero: '', vencimiento: '', cvv: '', nombre: '' };
 
 export default function PublicApartar() {
@@ -176,6 +202,11 @@ export default function PublicApartar() {
   const [modalPlan, setModalPlan] = useState(null);
   const [planCliente, setPlanCliente] = useState(emptyPlanCliente);
   const [tarjeta, setTarjeta] = useState(emptyTarjeta);
+  const [metodoAnticipo, setMetodoAnticipo] = useState('');
+  const [comprobante, setComprobante] = useState(null); // { file, preview }
+  useEffect(() => () => { if (comprobante) URL.revokeObjectURL(comprobante.preview); }, [comprobante]);
+  // Lo que el centro tiene habilitado para pagar el anticipo; vacio = no se aparta en linea.
+  const metodosAnticipo = [...(centro?.transferencia ? ['TRANSFERENCIA'] : []), ...(centro?.pagoTarjeta ? ['TARJETA'] : [])];
   const [enviandoPlan, setEnviandoPlan] = useState(false);
   const [errorPlan, setErrorPlan] = useState('');
   const [exitoPlan, setExitoPlan] = useState(null);
@@ -455,9 +486,29 @@ export default function PublicApartar() {
     setModalPlan(plan);
     setPlanCliente(emptyPlanCliente);
     setTarjeta(emptyTarjeta);
+    setMetodoAnticipo(metodosAnticipo[0] || '');
+    setComprobante(null);
     setErrorPlan('');
     setAvisoCruce(null);
     setAceptaAvisoCruce(false);
+  }
+
+  // Mismas reglas que las fotos de los productos: PNG, JPG o WEBP, se reduce sola y hasta 5 MB.
+  async function elegirComprobante(e) {
+    const original = e.target.files?.[0];
+    e.target.value = '';
+    if (!original) return;
+    setErrorPlan('');
+    if (!TIPOS_IMAGEN.split(',').includes(original.type)) {
+      setErrorPlan('El comprobante debe ser una imagen PNG, JPG o WEBP');
+      return;
+    }
+    try {
+      const file = await prepararImagen(original);
+      setComprobante({ file, preview: URL.createObjectURL(file) });
+    } catch (err) {
+      setErrorPlan(err.message);
+    }
   }
 
   async function confirmarApartadoPlan(e) {
@@ -475,7 +526,8 @@ export default function PublicApartar() {
       setErrorPlan('Ingresa un correo válido');
       return;
     }
-    if (!tarjeta.numero.trim() || !tarjeta.vencimiento.trim() || !tarjeta.cvv.trim() || !tarjeta.nombre.trim()) {
+    const conTarjeta = metodoAnticipo === 'TARJETA';
+    if (conTarjeta && (!tarjeta.numero.trim() || !tarjeta.vencimiento.trim() || !tarjeta.cvv.trim() || !tarjeta.nombre.trim())) {
       setErrorPlan('Completa los datos de la tarjeta');
       return;
     }
@@ -486,8 +538,8 @@ export default function PublicApartar() {
     // Confirmacion explicita antes de cobrar el anticipo: nombra la membresia y el monto.
     const anticipo = fmt(Number(modalPlan.precio) * PORCENTAJE_ANTICIPO_PLAN);
     const ok = await confirmDialog(
-      `¿Estás seguro que deseas apartar la membresía "${modalPlan.nombre}"? Se cobrará un anticipo de ${anticipo} a tu tarjeta.`,
-      { confirmLabel: 'Sí, apartar y pagar', cancelLabel: 'No, revisar' },
+      `¿Estás seguro que deseas apartar la membresía "${modalPlan.nombre}"? ${conTarjeta ? `Se cobrará un anticipo de ${anticipo} a tu tarjeta.` : `Debes transferir un anticipo de ${anticipo}; el centro lo revisará.`}`,
+      { confirmLabel: conTarjeta ? 'Sí, apartar y pagar' : 'Sí, apartar', cancelLabel: 'No, revisar' },
     );
     if (!ok) return;
     setEnviandoPlan(true);
@@ -500,7 +552,8 @@ export default function PublicApartar() {
         clienteEmail: planCliente.email.trim(),
         notas: planCliente.notas || null,
         aceptaAvisoCruce: avisoCruce ? aceptaAvisoCruce : null,
-      });
+        metodoAnticipo,
+      }, conTarjeta ? null : comprobante?.file || null);
       setExitoPlan(data.data);
       setModalPlan(null);
     } catch (err) {
@@ -872,14 +925,16 @@ export default function PublicApartar() {
             {tab === 'planes' ? (
               <div>
                 <h2 className="text-lg font-semibold text-gray-800 mb-1">Planes de membresía</h2>
-                <p className="text-sm text-gray-500 mb-4">Conoce las opciones disponibles — apártalas con un anticipo del 20% pagado con tarjeta.</p>
+                <p className="text-sm text-gray-500 mb-4">Conoce las opciones disponibles — {metodosAnticipo.length === 0 ? 'para contratar, acude al centro.' : `apártalas con un anticipo del 20% ${metodosAnticipo.map((m) => (m === 'TARJETA' ? 'con tarjeta' : 'por transferencia')).join(' o ')}.`}</p>
                 {exitoPlan && (
                   <div className="card mb-4 border border-emerald-200 bg-emerald-50">
                     <p className="font-semibold text-emerald-800">✅ Apartado registrado — folio #{exitoPlan.id}</p>
                     <p className="text-sm text-emerald-700 mt-1">
-                      Se cobró un anticipo de {fmt(exitoPlan.montoAnticipo)} con tarjeta (de {fmt(exitoPlan.precioPlan)} del plan).
-                      El equipo de {centro.nombre} se pondrá en contacto contigo para completar tu inscripción.
+                      {exitoPlan.metodoAnticipo === 'TRANSFERENCIA'
+                        ? <>Transfiere tu anticipo de {fmt(exitoPlan.montoAnticipo)} (de {fmt(exitoPlan.precioPlan)} del plan) con el concepto «Apartado {exitoPlan.id}», si aún no lo haces. Te avisaremos por correo cuando lo validemos. Al presentarte, muestra tu comprobante.</>
+                        : <>Se cobró un anticipo de {fmt(exitoPlan.montoAnticipo)} con tarjeta (de {fmt(exitoPlan.precioPlan)} del plan). El equipo de {centro.nombre} se pondrá en contacto contigo para completar tu inscripción.</>}
                     </p>
+                    {exitoPlan.metodoAnticipo === 'TRANSFERENCIA' && <div className="mt-2"><DatosCuenta datos={centro.transferencia} monto={exitoPlan.montoAnticipo} /></div>}
                     <button type="button" className="text-xs text-emerald-700 underline mt-2" onClick={() => setExitoPlan(null)}>Cerrar</button>
                   </div>
                 )}
@@ -900,8 +955,8 @@ export default function PublicApartar() {
                             {textoDisponibilidadPublica(p)}
                           </p>
                         )}
-                        <button type="button" className="btn-primary text-xs w-full mt-3" disabled={planLleno(p)} onClick={() => abrirApartarPlan(p)}>
-                          {planLleno(p) ? 'Cupo lleno' : 'Apartar este plan'}
+                        <button type="button" className="btn-primary text-xs w-full mt-3" disabled={planLleno(p) || metodosAnticipo.length === 0} onClick={() => abrirApartarPlan(p)}>
+                          {planLleno(p) ? 'Cupo lleno' : metodosAnticipo.length === 0 ? 'Disponible en el centro' : 'Apartar este plan'}
                         </button>
                       </div>
                     ))}
@@ -1108,8 +1163,39 @@ export default function PublicApartar() {
             </div>
 
             <hr className="border-gray-100" />
-            <p className="text-xs font-semibold text-gray-700">Pago con tarjeta</p>
-            <p className="text-[11px] text-gray-400 -mt-2">Modo de prueba: todavía no está conectado a ningún banco, es solo para mostrar el flujo.</p>
+            <p className="text-xs font-semibold text-gray-700">¿Cómo pagas tu anticipo?</p>
+            {metodosAnticipo.length > 1 && (
+              <div className="grid grid-cols-2 gap-2">
+                {metodosAnticipo.map((m) => (
+                  <button key={m} type="button" aria-pressed={metodoAnticipo === m} onClick={() => setMetodoAnticipo(m)}
+                    className={'py-2.5 rounded-lg text-sm font-semibold border-2 ' + (metodoAnticipo === m ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200')}>
+                    {m === 'TARJETA' ? '💳 Tarjeta' : '🏦 Transferencia'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {metodoAnticipo === 'TRANSFERENCIA' && (
+              <div className="space-y-3">
+                <DatosCuenta datos={centro.transferencia} monto={Number(modalPlan.precio) * PORCENTAJE_ANTICIPO_PLAN} />
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Comprobante de tu transferencia (opcional)</label>
+                  <div className="flex items-center gap-3">
+                    {comprobante && <img src={comprobante.preview} alt="Vista previa del comprobante" className="w-20 h-20 rounded-lg border border-gray-200 object-cover" />}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="btn-secondary text-xs !px-3 !py-1.5 cursor-pointer text-center">
+                        {comprobante ? 'Cambiar foto' : '+ Subir foto'}
+                        <input type="file" className="hidden" accept={TIPOS_IMAGEN} aria-label="Comprobante de tu transferencia" onChange={elegirComprobante} />
+                      </label>
+                      {comprobante && <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => setComprobante(null)}>Quitar foto</button>}
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-gray-500 mt-1">PNG, JPG o WEBP de hasta {MAX_IMAGE_MB} MB; las fotos grandes se reducen solas. Guárdalo: lo tendrás que mostrar al presentarte.</p>
+                </div>
+              </div>
+            )}
+            {metodoAnticipo === 'TARJETA' && (
+              <div className="space-y-3">
+            <p className="text-[11px] text-gray-400">Modo de prueba: todavía no está conectado a ningún banco, es solo para mostrar el flujo.</p>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Número de tarjeta</label>
               <input className="input" placeholder="4111 1111 1111 1111" maxLength={19}
@@ -1131,6 +1217,8 @@ export default function PublicApartar() {
               <label className="block text-xs font-medium text-gray-600 mb-1">Nombre en la tarjeta</label>
               <input className="input" value={tarjeta.nombre} onChange={(e) => setTarjeta((t) => ({ ...t, nombre: e.target.value }))} />
             </div>
+              </div>
+            )}
 
             {avisoCruce && (
               <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-2">
@@ -1143,7 +1231,7 @@ export default function PublicApartar() {
             )}
             {errorPlan && <p className="text-xs text-red-600">{errorPlan}</p>}
             <button className="btn-primary w-full mt-2" disabled={enviandoPlan || (avisoCruce && !aceptaAvisoCruce)}>
-              {enviandoPlan ? 'Procesando pago...' : `Pagar ${fmt(Number(modalPlan.precio) * PORCENTAJE_ANTICIPO_PLAN)} y apartar`}
+              {enviandoPlan ? 'Enviando...' : metodoAnticipo === 'TARJETA' ? `Pagar ${fmt(Number(modalPlan.precio) * PORCENTAJE_ANTICIPO_PLAN)} y apartar` : 'Apartar mi plan'}
             </button>
           </form>
         </Modal>

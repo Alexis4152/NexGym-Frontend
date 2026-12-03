@@ -8,6 +8,9 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import ApartadosPlanPanel from '../components/ApartadosPlanPanel.jsx';
+import AvisoSinCorte, { useCorteAbierto } from '../components/AvisoSinCorte.jsx';
+import { BotonesMetodo, EfectivoRecibido, useMetodosPago } from '../components/CobroPos.jsx';
+import PanelCreditoPos, { errorCredito } from '../components/PanelCreditoPos.jsx';
 import { printVentaTicket } from '../utils/printer';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 
@@ -24,12 +27,6 @@ const ESTADO_COLOR = {
   VENCIDO: 'bg-red-100 text-red-700',
 };
 
-const METODOS_PAGO = [
-  { value: 'EFECTIVO', label: 'Efectivo' },
-  { value: 'TARJETA', label: 'Tarjeta' },
-  { value: 'TRANSFERENCIA', label: 'Transferencia' },
-  { value: 'OTRO', label: 'Otro' },
-];
 const TIPOS_TICKET = [
   { value: 'NINGUNO', label: 'Sin ticket' },
   { value: 'FISICO', label: '🖨️ Fisico' },
@@ -96,9 +93,6 @@ export default function Apartados() {
   const [horasVigencia, setHorasVigencia] = useState(24);
   const [descuentos, setDescuentos] = useState({});
   const [modalCompletar, setModalCompletar] = useState(null);
-  const [metodoPago, setMetodoPago] = useState('EFECTIVO');
-  const [tipoTicket, setTipoTicket] = useState('NINGUNO');
-  const [montoRecibido, setMontoRecibido] = useState('');
   const [modalCancelar, setModalCancelar] = useState(null);
   const [motivo, setMotivo] = useState('');
   const { notify, confirmDialog } = useNotify();
@@ -228,31 +222,6 @@ export default function Apartados() {
 
   function abrirCompletar(a) {
     setModalCompletar(a);
-    setMetodoPago('EFECTIVO');
-    setTipoTicket('NINGUNO');
-    setMontoRecibido('');
-  }
-
-  async function handleCompletar(e) {
-    e.preventDefault();
-    if (!(await confirmarAccion(confirmDialog,
-      `¿Completar el apartado #${modalCompletar.id} de ${modalCompletar.clienteNombre || 'este cliente'} (${metodoPago})? Se registrará la venta y se entregará el producto.`,
-      { title: 'Confirmar entrega', confirmLabel: 'Sí, completar' }))) return;
-    try {
-      const { data } = await apartadosApi.completarApartado(modalCompletar.id, {
-        metodoPago,
-        tipoTicket,
-        montoRecibido: metodoPago === 'EFECTIVO' ? Number(montoRecibido || 0) : null,
-      });
-      notify('Apartado completado', 'success');
-      if ((tipoTicket === 'FISICO' || tipoTicket === 'AMBOS') && data.data.ventaId) {
-        try { await printVentaTicket(data.data.ventaId); } catch (err) { notify(err.message, 'error'); }
-      }
-      setModalCompletar(null);
-      despuesDeCambio();
-    } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo completar', 'error');
-    }
   }
 
   async function handleCancelar(e) {
@@ -283,8 +252,6 @@ export default function Apartados() {
     }
   }
 
-  const totalCompletar = modalCompletar ? Number(modalCompletar.total) : 0;
-  const cambioCompletar = Number(montoRecibido || 0) - totalCompletar;
   const totalNuevos = nuevos.productos + nuevos.planes;
   const totalPendientes = pendientes.productos + pendientes.planes;
 
@@ -467,33 +434,7 @@ export default function Apartados() {
 
       {modalCompletar && (
         <Modal title={`Completar apartado #${modalCompletar.id}`} onClose={() => setModalCompletar(null)}>
-          <form onSubmit={handleCompletar} className="space-y-3">
-            <p className="text-sm text-gray-600">Total a cobrar: <strong>${Number(modalCompletar.total).toFixed(2)}</strong></p>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Metodo de pago</label>
-              <select className="input" value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)}>
-                {METODOS_PAGO.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-              </select>
-            </div>
-            {metodoPago === 'EFECTIVO' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Monto recibido</label>
-                <input min="0" max="9999999999.99" type="number" step="0.01" className="input" value={montoRecibido} onChange={(e) => setMontoRecibido(e.target.value)} />
-                {montoRecibido !== '' && (
-                  <p className={'text-xs mt-1 ' + (cambioCompletar < 0 ? 'text-red-600' : 'text-emerald-600')}>
-                    {cambioCompletar < 0 ? `Falta $${Math.abs(cambioCompletar).toFixed(2)}` : `Cambio: $${cambioCompletar.toFixed(2)}`}
-                  </p>
-                )}
-              </div>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Ticket</label>
-              <select className="input" value={tipoTicket} onChange={(e) => setTipoTicket(e.target.value)}>
-                {TIPOS_TICKET.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
-            </div>
-            <button className="btn-primary w-full mt-2">Completar y cobrar</button>
-          </form>
+          <CompletarApartadoForm apartado={modalCompletar} onCompletado={() => { setModalCompletar(null); despuesDeCambio(); }} />
         </Modal>
       )}
 
@@ -532,5 +473,81 @@ export default function Apartados() {
         </Modal>
       )}
     </div>
+  );
+}
+
+const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
+
+/** Cobro de un apartado al entregarlo: mismas opciones y reglas que el punto de venta. */
+function CompletarApartadoForm({ apartado, onCompletado }) {
+  const { notify, confirmDialog } = useNotify();
+  const corte = useCorteAbierto();
+  const metodos = useMetodosPago(true);
+  const [metodoPago, setMetodoPago] = useState('EFECTIVO');
+  const [tipoTicket, setTipoTicket] = useState('NINGUNO');
+  const [montoRecibido, setMontoRecibido] = useState('');
+  const [credito, setCredito] = useState(CREDITO_VACIO);
+  const [enviando, setEnviando] = useState(false);
+  const total = Number(apartado.total);
+  const aCredito = metodoPago === 'CREDITO';
+  const deja = aCredito && credito.abono !== '' ? Number(credito.abono) : 0;
+  const faltaEfectivo = metodoPago === 'EFECTIVO' && (montoRecibido === '' || Number(montoRecibido) < total);
+  // Sin corte solo a credito y sin recibir dinero (errorCredito lo pide si deja algo).
+  const puedeCobrar = !!corte || aCredito;
+
+  async function enviar(e) {
+    e.preventDefault();
+    if (!puedeCobrar) { notify('Debes abrir un corte de caja antes de cobrar', 'error'); return; }
+    if (faltaEfectivo) { notify('Captura con cuánto paga en efectivo', 'error'); return; }
+    const error = aCredito ? errorCredito(credito, total, !!corte) : null;
+    if (error) { notify(error, 'error'); return; }
+    if (!(await confirmarAccion(confirmDialog,
+      `¿Completar el apartado #${apartado.id} de ${apartado.clienteNombre || 'este cliente'}${aCredito ? ` a crédito de ${credito.cuenta.nombre}` : ''}? Se registrará la venta y se entregará el producto.`,
+      { title: 'Confirmar entrega', confirmLabel: 'Sí, completar' }))) return;
+    setEnviando(true);
+    try {
+      const { data } = await apartadosApi.completarApartado(apartado.id, {
+        metodoPago,
+        tipoTicket,
+        montoRecibido: metodoPago === 'EFECTIVO' ? Number(montoRecibido)
+          : deja > 0 && credito.metodoAbono === 'EFECTIVO' ? Number(credito.recibido) : null,
+        creditoQr: aCredito && credito.qr ? credito.qr : null,
+        creditoAlumnoId: aCredito && !credito.qr ? credito.alumnoId : null,
+        creditoIdentificacionValidada: aCredito && !credito.qr ? true : null,
+        creditoAbono: aCredito ? deja : null,
+        creditoMetodoAbono: deja > 0 ? credito.metodoAbono : null,
+      });
+      notify('Apartado completado', 'success');
+      if ((tipoTicket === 'FISICO' || tipoTicket === 'AMBOS') && data.data.ventaId) {
+        try { await printVentaTicket(data.data.ventaId); } catch (err) { notify(err.message, 'error'); }
+      }
+      onCompletado();
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudo completar', 'error');
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={enviar} className="space-y-3">
+      {corte === null && !aCredito && <AvisoSinCorte accion="cobrar este apartado" />}
+      <div className="rounded-xl bg-brand-50 px-4 py-3 flex justify-between items-baseline">
+        <span className="font-bold text-brand-900">Total</span>
+        <span className="text-3xl font-extrabold text-brand-700">${total.toFixed(2)}</span>
+      </div>
+      <BotonesMetodo metodos={metodos} value={metodoPago}
+        onChange={(m) => { setMetodoPago(m); setMontoRecibido(''); setCredito(CREDITO_VACIO); }} />
+      {aCredito && <PanelCreditoPos total={total} valor={credito} onChange={setCredito} corteAbierto={!!corte} />}
+      {metodoPago === 'EFECTIVO' && <EfectivoRecibido total={total} value={montoRecibido} onChange={setMontoRecibido} />}
+      <div>
+        <label className="block text-xs font-medium text-gray-600 mb-1">Ticket</label>
+        <select className="input" value={tipoTicket} onChange={(e) => setTipoTicket(e.target.value)}>
+          {TIPOS_TICKET.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </select>
+      </div>
+      <button className="btn-primary w-full mt-2" disabled={enviando || !puedeCobrar || faltaEfectivo || (aCredito && (!credito.cuenta || !!credito.cuenta.bloqueo))}>
+        {enviando ? 'Registrando...' : corte === null && !aCredito ? 'Abre un corte para cobrar' : aCredito ? 'Completar a crédito' : 'Completar y cobrar'}
+      </button>
+    </form>
   );
 }

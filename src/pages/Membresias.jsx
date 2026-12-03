@@ -1,5 +1,4 @@
-import IconButton from '../components/IconButton.jsx';
-import { EyeIcon, XCircleIcon } from '../components/icons.jsx';
+import { EyeIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import * as membresiasApi from '../api/membresias';
@@ -8,10 +7,10 @@ import * as apartadosPlanApi from '../api/apartadosPlan';
 import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
+import { useMetodosPago } from '../components/CobroPos.jsx';
 import RegistrarMembresiaForm from '../components/RegistrarMembresiaForm.jsx';
 import ApartadosPlanPanel from '../components/ApartadosPlanPanel.jsx';
 import { hoyLocal } from '../utils/fechas.js';
-import { confirmarAccion } from '../utils/confirmaciones.js';
 
 const ESTADO_COLOR = {
   PENDIENTE: 'bg-amber-100 text-amber-700',
@@ -32,9 +31,11 @@ export default function Membresias() {
   const [pageData, setPageData] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
   const [modalAsignar, setModalAsignar] = useState(false);
-  const [modalMotivo, setModalMotivo] = useState(null); // { id, motivo }
+  const [q, setQ] = useState('');
   const [corteAbierto, setCorteAbierto] = useState(null);
-  const { notify, confirmDialog } = useNotify();
+  // A credito sin dejar dinero no hace falta corte.
+  const puedeCredito = useMetodosPago(true).some((m) => m.value === 'CREDITO');
+  const { notify } = useNotify();
   // Pestana "Apartados en línea": membresias apartadas desde la tienda que esperan su alta
   // (mismo panel que Apartados > Planes). ?tab=apartados la abre directo.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -43,8 +44,9 @@ export default function Membresias() {
   const [apartadosPendientes, setApartadosPendientes] = useState(0);
 
   useEffect(() => {
-    membresiasApi.listMembresias(page, 20).then(({ data }) => setPageData(data.data));
-  }, [page]);
+    const t = setTimeout(reloadMembresias, q ? 250 : 0);
+    return () => clearTimeout(t);
+  }, [page, q]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     cortesCajaApi.getCorteAbierto().then(({ data }) => setCorteAbierto(data.data));
@@ -63,7 +65,7 @@ export default function Membresias() {
   }
 
   function reloadMembresias() {
-    membresiasApi.listMembresias(page, 20).then(({ data }) => setPageData(data.data));
+    membresiasApi.listAlumnosConMembresia(q, page, 20).then(({ data }) => setPageData(data.data));
   }
 
   function handleMembresiaRegistrada() {
@@ -72,29 +74,11 @@ export default function Membresias() {
     reloadMembresias();
   }
 
-  async function handleCancelarSubmit(e) {
-    e.preventDefault();
-    if (!modalMotivo.motivo.trim()) {
-      notify('El motivo es obligatorio', 'error');
-      return;
-    }
-    if (!(await confirmarAccion(confirmDialog, '¿Cancelar esta membresía? Esta acción no se puede deshacer.',
-      { title: 'Confirmar cancelación', confirmLabel: 'Sí, cancelar', danger: true }))) return;
-    try {
-      await membresiasApi.cancelarMembresia(modalMotivo.id, modalMotivo.motivo);
-      notify('Membresia cancelada', 'success');
-      setModalMotivo(null);
-      reloadMembresias();
-    } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo cancelar', 'error');
-    }
-  }
-
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl font-bold text-gray-800">Membresias</h1>
-        <button className="btn-primary" disabled={!corteAbierto} onClick={() => setModalAsignar(true)}>+ Registrar membresia</button>
+        <button className="btn-primary" disabled={!corteAbierto && !puedeCredito} onClick={() => setModalAsignar(true)}>+ Registrar membresia</button>
       </div>
 
       <div className="flex gap-6 border-b border-gray-200 mb-4 text-sm">
@@ -121,67 +105,74 @@ export default function Membresias() {
       {tab === 'membresias' && <>
       {!corteAbierto && (
         <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3 mb-4">
-          ⚠️ No hay corte de caja abierto. Debes <Link to="/cortes-caja" className="underline font-semibold">abrir un corte</Link> antes de poder registrar una membresía.
+          ⚠️ No hay corte de caja abierto. Debes <Link to="/cortes-caja" className="underline font-semibold">abrir un corte</Link> antes de poder registrar una membresía{puedeCredito && ' (a crédito sin dejar pago no hace falta)'}.
         </div>
       )}
 
+      <input className="input max-w-xs mb-4" placeholder="Buscar alumno..." value={q}
+        onChange={(e) => { setPage(0); setQ(e.target.value); }} />
+
       <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-100">
-                <th className="py-2">Alumno</th>
-                <th>Plan</th>
-                <th>Vigencia</th>
-                <th>Saldo</th>
-                <th>Estado</th>
-                <th></th>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-gray-500 border-b border-gray-100">
+              <th className="py-2">Alumno</th>
+              <th>Plan</th>
+              <th>Vigencia</th>
+              <th>Saldo pendiente</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {pageData.content.map(({ alumnoId, alumnoNombre, actual: m, otrasVigentes, saldoPendiente }) => (
+              <tr key={alumnoId} className="border-b border-gray-50">
+                <td className="py-2 font-medium text-gray-800">
+                  <Link to={`/membresias/alumno/${alumnoId}`} className="hover:underline">{alumnoNombre}</Link>
+                </td>
+                <td className="text-gray-600">
+                  {m.planNombre}
+                  {otrasVigentes.map((o) => (
+                    <span key={o.id} className="block text-xs text-gray-400">
+                      {o.estado === 'PENDIENTE' ? `Sigue: ${o.planNombre} (${o.fechaInicio})` : `También: ${o.planNombre}`}
+                    </span>
+                  ))}
+                </td>
+                <td className="text-gray-600">{m.fechaInicio} — {m.fechaFin || 'sin fecha'}</td>
+                <td className={Number(saldoPendiente) > 0 ? 'text-red-700 font-medium' : 'text-gray-400'}>
+                  {Number(saldoPendiente) > 0 ? `$${Number(saldoPendiente).toFixed(2)}` : '—'}
+                </td>
+                <td>
+                  <div className="flex flex-wrap gap-1 items-center">
+                    <span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[m.estado]}>{m.estado}</span>
+                    {m.estado === 'PENDIENTE' && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-50 text-amber-700"
+                        title="Regla de inicio: si hoy aún había clase disponible, arranca al registrar su asistencia hoy">
+                        {m.fechaInicioAnticipable === hoyLocal() ? `Arranca hoy al asistir (si no, ${m.fechaInicio})` : `Inicia ${m.fechaInicio}`}
+                      </span>
+                    )}
+                    {m.indicadores?.filter((ind) => !['SALDO_PENDIENTE', 'PAGO_VENCIDO'].includes(ind)).map((ind) => (
+                      <span key={ind} className="px-2 py-0.5 rounded-full text-[10px] bg-gray-100 text-gray-600">{INDICADOR_LABEL[ind] || ind}</span>
+                    ))}
+                  </div>
+                </td>
+                <td className="text-right">
+                  <Link to={`/membresias/alumno/${alumnoId}`} title="Ver historial de membresías" aria-label={`Ver historial de membresías de ${alumnoNombre}`}
+                    className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-lg border border-brand-200 text-brand-600 hover:bg-brand-50">
+                    <EyeIcon className="w-4 h-4" />
+                  </Link>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {pageData.content.map((m) => (
-                <tr key={m.id} className="border-b border-gray-50">
-                  <td className="py-2 font-medium text-gray-800">
-                    <Link to={`/alumnos/${m.alumnoId}`} className="hover:underline">{m.alumnoNombre}</Link>
-                  </td>
-                  <td className="text-gray-600">{m.planNombre}</td>
-                  <td className="text-gray-600">{m.fechaInicio} — {m.fechaFin || 'sin fecha'}</td>
-                  <td className="text-gray-600">${Number(m.saldo).toFixed(2)}</td>
-                  <td>
-                    <div className="flex flex-wrap gap-1 items-center">
-                      <span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[m.estado]}>{m.estado}</span>
-                      {m.estado === 'PENDIENTE' && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-50 text-amber-700"
-                          title="Regla de inicio: si hoy aún había clase disponible, arranca al registrar su asistencia hoy">
-                          {m.fechaInicioAnticipable === hoyLocal() ? `Arranca hoy al asistir (si no, ${m.fechaInicio})` : `Inicia ${m.fechaInicio}`}
-                        </span>
-                      )}
-                      {m.indicadores?.map((ind) => (
-                        <span key={ind} className="px-2 py-0.5 rounded-full text-[10px] bg-gray-100 text-gray-600">{INDICADOR_LABEL[ind] || ind}</span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="text-right">
-                    <div className="inline-flex gap-1.5 justify-end">
-                      <Link to={`/alumnos/${m.alumnoId}`} title="Ver alumno" aria-label="Ver alumno"
-                        className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-lg border border-brand-200 text-brand-600 hover:bg-brand-50">
-                        <EyeIcon className="w-4 h-4" />
-                      </Link>
-                      {m.estado !== 'CANCELADA' && (
-                        <IconButton icon={XCircleIcon} label="Cancelar membresía" variant="danger" onClick={() => setModalMotivo({ id: m.id, motivo: '' })} />
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {pageData.content.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="py-6 text-center text-gray-400">Sin membresias registradas</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-          <Pagination page={page} totalPages={pageData.totalPages} onChange={setPage} />
-        </div>
+            ))}
+            {pageData.content.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-6 text-center text-gray-400">{q ? 'Ningún alumno coincide' : 'Sin membresías registradas'}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <Pagination page={page} totalPages={pageData.totalPages} onChange={setPage} />
+      </div>
       </>}
 
       {modalAsignar && (
@@ -190,17 +181,6 @@ export default function Membresias() {
         </Modal>
       )}
 
-      {modalMotivo && (
-        <Modal title="Cancelar membresia" onClose={() => setModalMotivo(null)}>
-          <form onSubmit={handleCancelarSubmit} className="space-y-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Motivo (obligatorio)</label>
-              <textarea className="input" rows={3} value={modalMotivo.motivo} onChange={(e) => setModalMotivo({ ...modalMotivo, motivo: e.target.value })} />
-            </div>
-            <button className="btn-danger w-full mt-2">Cancelar membresia</button>
-          </form>
-        </Modal>
-      )}
     </div>
   );
 }

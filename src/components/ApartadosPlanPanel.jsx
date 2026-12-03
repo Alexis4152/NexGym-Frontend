@@ -1,5 +1,5 @@
 import IconButton from './IconButton.jsx';
-import { EyeIcon, UserPlusIcon, XCircleIcon } from './icons.jsx';
+import { CheckCircleIcon, EyeIcon, UserPlusIcon, XCircleIcon } from './icons.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as apartadosPlanApi from '../api/apartadosPlan';
@@ -8,6 +8,7 @@ import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from './Modal.jsx';
 import Pagination from './Pagination.jsx';
 import ConvertirApartadoPlanModal from './ConvertirApartadoPlanModal.jsx';
+import { comprobanteSeguro } from '../utils/comprobantes.js';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 
 const ESTADOS_PLAN = ['PENDIENTE', 'CONVERTIDO', 'CANCELADO'];
@@ -61,6 +62,20 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
   async function verDetalle(a) {
     const { data } = await apartadosPlanApi.getApartadoPlan(a.id);
     setModalDetalle(data.data);
+  }
+
+  async function handleValidar(a) {
+    if (!(await confirmarAccion(confirmDialog,
+      `¿Ya revisaste en tu banco que llegó la transferencia de ${fmt(a.montoAnticipo)} de ${a.clienteNombre}? Se registrará como ingreso.`,
+      { title: 'Validar depósito', confirmLabel: 'Sí, ya llegó' }))) return;
+    try {
+      await apartadosPlanApi.validarAnticipoApartadoPlan(a.id);
+      notify('Depósito validado', 'success');
+      if (modalDetalle) verDetalle(a);
+      despuesDeCambio();
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudo validar el depósito', 'error');
+    }
   }
 
   async function handleCancelar(e) {
@@ -132,13 +147,26 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
                   )}
                 </td>
                 <td className="text-gray-600">{a.planNombre}</td>
-                <td className="text-gray-600">{fmt(a.montoAnticipo)}</td>
+                <td className="text-gray-600">
+                  {fmt(a.montoAnticipo)} <span className="text-xs text-gray-400">{a.metodoAnticipo === 'TRANSFERENCIA' ? 'transferencia' : 'tarjeta'}</span>
+                  {a.metodoAnticipo === 'TRANSFERENCIA' && a.estado !== 'CANCELADO' && (
+                    <span className={'block w-fit mt-0.5 px-2 py-0.5 rounded-full text-[10px] ' + (a.anticipoValidado ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700')}>
+                      {a.anticipoValidado ? 'Depósito validado' : 'Depósito por validar'}
+                    </span>
+                  )}
+                  {comprobanteSeguro(a.comprobanteUrl) && (
+                    <a href={comprobanteSeguro(a.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="block text-xs text-brand-600 hover:underline">📎 Ver comprobante</a>
+                  )}
+                </td>
                 <td className="text-gray-500">{new Date(a.solicitadoEn).toLocaleString()}</td>
                 <td><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_PLAN_COLOR[a.estado]}>{a.estado}</span></td>
                 <td className="text-right">
                   <div className="inline-flex gap-1.5 justify-end">
                     <IconButton icon={EyeIcon} label="Ver detalle" variant="primary" onClick={() => verDetalle(a)} />
-                    {a.estado === 'PENDIENTE' && puedeConvertir && (
+                    {a.estado === 'PENDIENTE' && puedeConvertir && !a.anticipoValidado && (
+                      <IconButton icon={CheckCircleIcon} label="Validar depósito" variant="warning" onClick={() => handleValidar(a)} />
+                    )}
+                    {a.estado === 'PENDIENTE' && puedeConvertir && a.anticipoValidado && (
                       <IconButton icon={UserPlusIcon} label="Dar de alta" variant="success" onClick={() => setModalConvertir(a)} />
                     )}
                     {a.estado === 'PENDIENTE' && puedeProcesar && (
@@ -167,8 +195,21 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
             <div className="flex justify-between gap-3"><span>Correo</span><span className="text-right break-all">{modalDetalle.clienteEmail}</span></div>
             <div className="flex justify-between"><span>Plan</span><span>{modalDetalle.planNombre}</span></div>
             <div className="flex justify-between"><span>Precio del plan</span><span>{fmt(modalDetalle.precioPlan)}</span></div>
-            <div className="flex justify-between"><span>Anticipo pagado (tarjeta)</span><span>{fmt(modalDetalle.montoAnticipo)}</span></div>
+            <div className="flex justify-between"><span>Anticipo ({modalDetalle.metodoAnticipo === 'TRANSFERENCIA' ? 'transferencia' : 'tarjeta'})</span><span>{fmt(modalDetalle.montoAnticipo)}</span></div>
             <div className="flex justify-between"><span>Estado</span><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_PLAN_COLOR[modalDetalle.estado]}>{modalDetalle.estado}</span></div>
+            {modalDetalle.metodoAnticipo === 'TRANSFERENCIA' && (
+              <>
+                <div className="flex justify-between gap-3"><span>Comprobante del cliente</span>
+                  {comprobanteSeguro(modalDetalle.comprobanteUrl)
+                    ? <a href={comprobanteSeguro(modalDetalle.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">📎 Ver</a>
+                    : <span className="text-gray-400">No subió</span>}
+                </div>
+                <div className="flex justify-between gap-3"><span>Depósito</span><span className="text-right">
+                  {modalDetalle.anticipoValidado ? `Validado por ${modalDetalle.anticipoValidadoPorNombre} · ${new Date(modalDetalle.anticipoValidadoEn).toLocaleString()}` : 'Por validar'}
+                </span></div>
+                {modalDetalle.comprobanteMostrado && <div className="flex justify-between gap-3"><span>Comprobante mostrado</span><span className="text-right">Sí, a {modalDetalle.convertidoPorNombre}</span></div>}
+              </>
+            )}
             {modalDetalle.notas && <p className="italic text-gray-500">{modalDetalle.notas}</p>}
             {modalDetalle.alumnoId && (
               <div className="flex justify-between"><span>Alumno</span>
@@ -183,7 +224,10 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
               <div className="flex justify-between gap-3"><span>Alta por</span><span className="text-right">{modalDetalle.convertidoPorNombre} · {new Date(modalDetalle.convertidoEn).toLocaleString()}</span></div>
             )}
           </div>
-          {modalDetalle.estado === 'PENDIENTE' && puedeConvertir && (
+          {modalDetalle.estado === 'PENDIENTE' && puedeConvertir && !modalDetalle.anticipoValidado && (
+            <button type="button" className="btn-primary w-full mt-4" onClick={() => handleValidar(modalDetalle)}>Validar depósito</button>
+          )}
+          {modalDetalle.estado === 'PENDIENTE' && puedeConvertir && modalDetalle.anticipoValidado && (
             <button type="button" className="btn-primary w-full mt-4" onClick={() => { const a = modalDetalle; setModalDetalle(null); setModalConvertir(a); }}>
               Dar de alta membresía
             </button>
@@ -195,7 +239,9 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
         <Modal title={`Cancelar apartado de plan #${modalCancelar.id}`} onClose={() => setModalCancelar(null)}>
           <form onSubmit={handleCancelar} className="space-y-3">
             <p className="text-sm text-gray-600">
-              El anticipo de <strong>{fmt(modalCancelar.montoAnticipo)}</strong> quedara anulado en Caja. El reembolso al cliente se maneja fuera del sistema.
+              {modalCancelar.anticipoValidado
+                ? <>El anticipo de <strong>{fmt(modalCancelar.montoAnticipo)}</strong> quedará anulado en Caja. El reembolso al cliente se maneja fuera del sistema.</>
+                : 'El depósito no se ha validado, así que no hay ningún ingreso que anular. Si el cliente sí transfirió, devuélvele su dinero por fuera del sistema.'}
             </p>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Motivo (opcional)</label>

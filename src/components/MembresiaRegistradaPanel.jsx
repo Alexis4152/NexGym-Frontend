@@ -8,7 +8,7 @@ const fmt = (n) => `$${Number(n || 0).toFixed(2)}`;
 // Paso final despues de dar de alta una membresia en mostrador (formulario normal o
 // apartado en linea): cambio a entregar, (1) QR del alumno si es nuevo -- para imprimirlo y
 // que ya pueda usarlo en Asistencia/POS -- y (2) ticket de la membresia en la termica.
-export default function MembresiaRegistradaPanel({ membresiaId, alumnoNuevo, cambio, onListo }) {
+export default function MembresiaRegistradaPanel({ membresiaId, alumnoNuevo, cambio, onListo, titulo = 'Membresía dada de alta' }) {
   const { notify } = useNotify();
   const [qrImagen, setQrImagen] = useState(null);
   const [qrImpreso, setQrImpreso] = useState(false);
@@ -51,7 +51,7 @@ export default function MembresiaRegistradaPanel({ membresiaId, alumnoNuevo, cam
     <div className="space-y-4 text-center">
       <div>
         <p className="text-4xl mb-1">✅</p>
-        <p className="font-semibold text-gray-800">Membresía dada de alta</p>
+        <p className="font-semibold text-gray-800">{titulo}</p>
       </div>
 
       {Number(cambio) > 0 && (

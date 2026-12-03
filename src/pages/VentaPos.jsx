@@ -9,7 +9,8 @@ import { useNotify } from '../context/NotifyContext.jsx';
 import { printVentaTicket } from '../utils/printer';
 import Modal from '../components/Modal.jsx';
 import RegistrarMembresiaForm from '../components/RegistrarMembresiaForm.jsx';
-import PanelCreditoPos, { errorCredito } from '../components/PanelCreditoPos.jsx';
+import { BotonesMetodo, EfectivoRecibido, MAX_DINERO, metodosDePago } from '../components/CobroPos.jsx';
+import PanelCreditoPos, { errorCredito, interesCompra } from '../components/PanelCreditoPos.jsx';
 import { getCentroActual } from '../api/centros';
 import { describirPlan, planLleno, textoCupo } from '../utils/planes.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -21,15 +22,7 @@ const MIN_CODE_LENGTH = 3;
 // tecleado a mano nunca llega a esta longitud (ver misma nota en Asistencia.jsx).
 const LARGO_MINIMO_QR = 20;
 
-const METODOS_PAGO = [
-  { value: 'EFECTIVO', label: '💵 Efectivo' },
-  { value: 'TARJETA', label: '💳 Tarjeta' },
-  { value: 'TRANSFERENCIA', label: '🏦 Transfer.' },
-  { value: 'OTRO', label: '🔖 Otro' },
-];
-
 // Topes iguales a los del cobro en el backend (NUMERIC(12,2) y VentaRequest.ItemRequest.cantidad).
-const MAX_DINERO = 9999999999.99;
 const MAX_PIEZAS = 9999999;
 const TICKET_KEY = 'nexorasport_pos_tipo_ticket';
 const fmt = (n) => `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -71,21 +64,20 @@ export default function VentaPos() {
   const [loadingCorte, setLoadingCorte] = useState(true);
   // Se vende el inventario de la sucursal de la caja del corte abierto (o, sin corte, la
   // sucursal activa). Sin esto un dueño veia el inventario sumado de todas sus sucursales.
-  const sucursalVenta = corteAbierto?.cajaSucursalId ?? actingSucursalId ?? '';
+  const [sucursalActual, setSucursalActual] = useState(null);
+  const sucursalVenta = corteAbierto?.cajaSucursalId ?? actingSucursalId ?? sucursalActual ?? '';
   // Creditos (fiado): con el modulo activo en el centro, "Otro" se vuelve "Credito" (solo para
   // quien tiene permiso de otorgarlo). Se vuelve a leer si cambian la configuracion del centro.
   const [creditosActivo, setCreditosActivo] = useState(false);
   useEffect(() => {
-    const cargar = () => getCentroActual().then(({ data }) => setCreditosActivo(!!data.data?.creditosActivo)).catch(() => {});
+    const cargar = () => getCentroActual().then(({ data }) => { setCreditosActivo(!!data.data?.creditosActivo); setSucursalActual(data.data?.sucursalId ?? null); }).catch(() => {});
     cargar();
     window.addEventListener('centro-actualizado', cargar);
     return () => window.removeEventListener('centro-actualizado', cargar);
   }, []);
-  const CREDITO_VACIO = { qr: '', cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
+  const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
   const [credito, setCredito] = useState(CREDITO_VACIO);
-  const metodosPago = creditosActivo
-    ? [...METODOS_PAGO.filter((m) => m.value !== 'OTRO'), ...(hasPermiso('CREDITOS_OTORGAR') ? [{ value: 'CREDITO', label: '📒 Crédito' }] : [])]
-    : METODOS_PAGO;
+  const metodosPago = metodosDePago(creditosActivo, hasPermiso('CREDITOS_OTORGAR'));
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   // Texto con el que se pidieron los resultados que se ven: si no coincide con lo escrito, la
@@ -114,8 +106,6 @@ export default function VentaPos() {
     setTipoTicketState(valor);
     localStorage.setItem(TICKET_KEY, valor);
   }
-  // "Sumar billetes": cada boton suma un billete a lo recibido (paga con varios billetes).
-  const [sumarBilletes, setSumarBilletes] = useState(false);
   // Ticket, cliente y correo van plegados en "Mas opciones": son opcionales y empujaban el
   // metodo de pago y el monto fuera de la pantalla.
   const [masOpciones, setMasOpciones] = useState(false);
@@ -382,7 +372,6 @@ export default function VentaPos() {
 
   const subtotal = cart.reduce((sum, i) => sum + lineSubtotal(i), 0);
   const montoRecibidoNum = Number(montoRecibido || 0);
-  const cambio = montoRecibidoNum - subtotal;
   const cashAmountMissing = metodoPago === 'EFECTIVO' && (montoRecibido === '' || montoRecibidoNum < subtotal);
   const digitalEmailMissing = (tipoTicket === 'DIGITAL' || tipoTicket === 'AMBOS') && !clienteEmail.trim();
   const descuentoTotal = cart.reduce((sum, i) => sum + lineDescuento(i), 0);
@@ -392,37 +381,6 @@ export default function VentaPos() {
     if (valor !== 'EFECTIVO') setMontoRecibido('');
   }
 
-  // Botones de billetes para "¿Con cuanto paga?" (DemoPV#cashBills): "Exacto" + el total
-  // redondeado hacia arriba a 10, 50, 100, 500 y 1000 (p. ej. $137 → 140, 150, 200, 500, 1000).
-  // En "Sumar billetes" cada boton suma esa denominacion a lo ya recibido, sin pasar del tope.
-  const totalRedondeado = Math.round(subtotal * 100) / 100;
-  const billetes = (() => {
-    if (sumarBilletes) {
-      return [20, 50, 100, 200, 500, 1000].map((v) => ({
-        key: `+${v}`, label: `+ $${v.toLocaleString('es-MX')}`,
-        elegir: () => {
-          const base = montoRecibido !== '' && Number.isFinite(montoRecibidoNum) && montoRecibidoNum >= 0 && montoRecibidoNum <= MAX_DINERO
-            ? montoRecibidoNum : 0;
-          const siguiente = Math.round((base + v) * 100) / 100;
-          if (siguiente > MAX_DINERO) { notify('El monto recibido ya es demasiado grande', 'error'); return; }
-          setMontoRecibido(String(siguiente));
-        },
-      }));
-    }
-    if (!(totalRedondeado > 0)) return [];
-    const valores = new Set();
-    for (const paso of [10, 50, 100, 500, 1000]) {
-      let v = Math.ceil(totalRedondeado / paso) * paso;
-      if (v <= totalRedondeado) v += paso;
-      valores.add(v);
-    }
-    const sugeridos = [...valores].sort((a, b) => a - b).slice(0, 5);
-    return [
-      { key: 'exacto', label: 'Exacto', valor: totalRedondeado, exacto: true },
-      ...sugeridos.map((v) => ({ key: String(v), label: `$${v.toLocaleString('es-MX')}`, valor: v })),
-    ].map((b) => ({ ...b, elegido: montoRecibido !== '' && montoRecibidoNum === b.valor, elegir: () => setMontoRecibido(String(b.valor)) }));
-  })();
-
   // "Mas opciones" se abre solo si alguno de sus campos tiene error, para no esconderlo.
   const masOpcionesAbierto = masOpciones || digitalEmailMissing;
   const resumenOpciones = [
@@ -430,12 +388,16 @@ export default function VentaPos() {
     clienteNombre.trim() || 'sin cliente',
   ].join(' · ');
 
+  // Sin corte solo se puede vender a credito; y si deja un pago, errorCredito pide el corte.
+  const puedeCredito = metodosPago.some((m) => m.value === 'CREDITO');
+  const puedeCobrar = !!corteAbierto || metodoPago === 'CREDITO';
+
   async function handleCheckout() {
     if (cart.length === 0) {
       notify('Agrega al menos un articulo', 'error');
       return;
     }
-    if (!corteAbierto) {
+    if (!puedeCobrar) {
       notify('Debes abrir un corte de caja antes de vender', 'error');
       return;
     }
@@ -449,12 +411,12 @@ export default function VentaPos() {
     }
     const esCredito = metodoPago === 'CREDITO';
     if (esCredito) {
-      const err = errorCredito(credito, subtotal);
+      const err = errorCredito(credito, subtotal, corteAbierto);
       if (err) { notify(err, 'error'); return; }
     }
     const abonoCredito = esCredito && credito.abono !== '' ? Number(credito.abono) : 0;
     const ok = await confirmDialog(esCredito
-      ? `¿Vender a crédito a ${credito.cuenta.nombre} por ${fmt(subtotal)}?${abonoCredito > 0 ? ` Deja ${fmt(abonoCredito)}.` : ''} Quedará debiendo ${fmt(Number(credito.cuenta.saldo) + subtotal - abonoCredito)}.`
+      ? `¿Vender a crédito a ${credito.cuenta.nombre} por ${fmt(subtotal)}?${abonoCredito > 0 ? ` Deja ${fmt(abonoCredito)}.` : ''} Quedará debiendo ${fmt(Number(credito.cuenta.saldo) + subtotal + interesCompra(credito.cuenta, subtotal, abonoCredito) - abonoCredito)}.`
       : `Registrar venta por ${subtotal.toFixed(2)}?`);
     if (!ok) return;
 
@@ -467,7 +429,10 @@ export default function VentaPos() {
         tipoTicket,
         montoRecibido: metodoPago === 'EFECTIVO' ? montoRecibidoNum
           : esCredito && abonoCredito > 0 && credito.metodoAbono === 'EFECTIVO' ? Number(credito.recibido) : null,
-        creditoQr: esCredito ? credito.qr : null,
+        creditoQr: esCredito && credito.qr ? credito.qr : null,
+        // Sin QR solo se llega aqui con la casilla de identificacion marcada (BuscarAlumnoCredito).
+        creditoAlumnoId: esCredito && !credito.qr ? credito.alumnoId : null,
+        creditoIdentificacionValidada: esCredito && !credito.qr ? true : null,
         creditoAbono: esCredito ? abonoCredito : null,
         creditoMetodoAbono: esCredito && abonoCredito > 0 ? credito.metodoAbono : null,
         items: cart.map((i) => ({ articuloId: i.articuloId, cantidad: i.cantidad, descuento: lineDescuento(i) })),
@@ -495,7 +460,6 @@ export default function VentaPos() {
       // El tipo de ticket se queda como lo dejo el cajero; el metodo regresa a efectivo, que es
       // lo mas comun en mostrador.
       setMetodoPago('EFECTIVO');
-      setSumarBilletes(false);
       setCredito(CREDITO_VACIO);
       cargarCorte();
       searchInputRef.current?.focus();
@@ -565,7 +529,7 @@ export default function VentaPos() {
         <div>
           {!corteAbierto && (
             <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3 mb-4">
-              ⚠️ No hay corte de caja abierto. Debes <Link to="/cortes-caja" className="underline font-semibold">abrir un corte</Link> antes de poder registrar una membresía.
+              ⚠️ No hay corte de caja abierto. Debes <Link to="/cortes-caja" className="underline font-semibold">abrir un corte</Link> antes de poder registrar una membresía{puedeCredito && ' (a crédito sin dejar pago no hace falta)'}.
             </div>
           )}
           <div className="grid lg:grid-cols-3 gap-4">
@@ -618,8 +582,8 @@ export default function VentaPos() {
                     </p>
                   )}
                 </div>
-                <button className="btn-primary w-full" disabled={planLleno(planSeleccionado) || !corteAbierto} onClick={() => setModalRegistrarMembresia(true)}>
-                  {planLleno(planSeleccionado) ? 'Cupo lleno' : !corteAbierto ? 'Abre un corte primero' : 'Registrar membresia'}
+                <button className="btn-primary w-full" disabled={planLleno(planSeleccionado) || (!corteAbierto && !puedeCredito)} onClick={() => setModalRegistrarMembresia(true)}>
+                  {planLleno(planSeleccionado) ? 'Cupo lleno' : !corteAbierto && !puedeCredito ? 'Abre un corte primero' : 'Registrar membresia'}
                 </button>
               </>
             ) : (
@@ -641,6 +605,7 @@ export default function VentaPos() {
                 <p className="font-bold text-emerald-900">✅ Venta #{success.id} registrada · {fmt(success.total)}</p>
                 <p className="text-sm text-emerald-800">
                   {success.creditoAlumnoNombre && <>A crédito de {success.creditoAlumnoNombre} · </>}
+                  {Number(success.creditoInteres) > 0 && <>Interés {fmt(success.creditoInteres)} · </>}
                   {success.montoRecibido != null && <>Recibido {fmt(success.montoRecibido)} · </>}
                   {Number(success.descuento) > 0 && <>Descuento -{fmt(success.descuento)} · </>}
                   {success.tipoTicket === 'NINGUNO' ? 'Sin ticket'
@@ -672,7 +637,7 @@ export default function VentaPos() {
           </div>
         )}
 
-        {!corteAbierto && (
+        {!puedeCobrar && (
           <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3">
             ⚠️ No hay corte de caja abierto. Debes <Link to="/cortes-caja" className="underline font-semibold">abrir un corte</Link> antes de poder registrar ventas.
           </div>
@@ -865,69 +830,18 @@ export default function VentaPos() {
           </div>
         </div>
 
-        <div>
-          <p className="text-xs font-medium text-gray-600 mb-1">Método de pago</p>
-          <div className="grid grid-cols-2 gap-2">
-            {metodosPago.map((m) => (
-              <button key={m.value} type="button" aria-pressed={metodoPago === m.value} onClick={() => cambiarMetodo(m.value)}
-                className={'py-2.5 rounded-lg text-sm font-semibold border-2 transition-colors ' + (metodoPago === m.value
-                  ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50')}>
-                {m.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <BotonesMetodo metodos={metodosPago} value={metodoPago} onChange={cambiarMetodo} />
 
         {metodoPago === 'CREDITO' && (
-          <PanelCreditoPos total={subtotal} valor={credito} onChange={setCredito} deshabilitado={cart.length === 0} />
+          <PanelCreditoPos total={subtotal} valor={credito} onChange={setCredito} corteAbierto={!!corteAbierto} deshabilitado={cart.length === 0} />
         )}
 
         {metodoPago === 'EFECTIVO' && (
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-gray-600">¿Con cuánto paga el cliente?</p>
-              <button type="button" aria-pressed={sumarBilletes} title="Para cuando paga con varios billetes: cada botón suma"
-                onClick={() => { setSumarBilletes((v) => !v); setMontoRecibido(''); }}
-                className={'px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ' + (sumarBilletes
-                  ? 'bg-brand-100 text-brand-800 border-brand-400' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50')}>
-                {sumarBilletes ? 'Sumando billetes' : 'Sumar billetes'}
-              </button>
-            </div>
-            <div className="grid grid-cols-3 gap-2 mt-2">
-              {billetes.map((b) => (
-                <button key={b.key} type="button" disabled={cart.length === 0} onClick={b.elegir}
-                  className={'py-2.5 rounded-lg text-sm font-bold border-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ' + (b.elegido
-                    ? 'bg-brand-600 text-white border-brand-600'
-                    : b.exacto ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
-                      : 'bg-white text-gray-800 border-gray-200 hover:bg-gray-50')}>
-                  {b.label}
-                </button>
-              ))}
-            </div>
-            {sumarBilletes && montoRecibido !== '' && (
-              <div className="flex justify-between items-start gap-2 text-sm text-gray-600 mt-2">
-                <span className="min-w-0 break-all">Recibido: <strong className="text-gray-900">{fmt(montoRecibidoNum)}</strong></span>
-                <button type="button" className="shrink-0 text-brand-700 font-semibold px-1" onClick={() => setMontoRecibido('')}>Limpiar</button>
-              </div>
-            )}
-            <label className="text-xs font-medium text-gray-500 block mt-2">Otro monto</label>
-            <input min="0" max="9999999999.99" type="number" step="0.01" className="input mt-1" value={montoRecibido}
-              onChange={(e) => setMontoRecibido(e.target.value)} />
-            {montoRecibido !== '' && cart.length > 0 && (
-              cambio < 0 ? (
-                <p className="text-sm mt-1 text-red-600">Falta por cobrar: {fmt(Math.abs(cambio))}</p>
-              ) : (
-                <div className="flex justify-between items-baseline mt-2 rounded-lg bg-emerald-50 px-3 py-2">
-                  <span className="text-xs font-bold text-emerald-700 uppercase tracking-wide">Cambio</span>
-                  <span className="text-2xl font-extrabold text-emerald-700">{fmt(cambio)}</span>
-                </div>
-              )
-            )}
-          </div>
+          <EfectivoRecibido key={success?.id || 'nueva'} total={subtotal} value={montoRecibido} onChange={setMontoRecibido} deshabilitado={cart.length === 0} />
         )}
 
-        <button className="btn-primary w-full py-3 text-base" disabled={loading || !corteAbierto || cart.length === 0} onClick={handleCheckout}>
-          {loading ? 'Registrando...' : !corteAbierto ? 'Abre un corte para cobrar'
+        <button className="btn-primary w-full py-3 text-base" disabled={loading || !puedeCobrar || cart.length === 0 || (metodoPago === 'CREDITO' && !!credito.cuenta?.bloqueo)} onClick={handleCheckout}>
+          {loading ? 'Registrando...' : !puedeCobrar ? 'Abre un corte para cobrar'
             : cart.length === 0 ? 'Agrega productos'
               : metodoPago === 'CREDITO' ? `Registrar a crédito ${fmt(subtotal)}` : `Cobrar ${fmt(subtotal)}`}
         </button>

@@ -5,15 +5,18 @@ import * as planesApi from '../api/membresiaPlanes';
 import * as alumnosApi from '../api/alumnos';
 import * as disciplinasApi from '../api/disciplinas';
 import * as cortesCajaApi from '../api/cortesCaja';
+import CamposCobro, { calcularCobro } from './CamposCobro.jsx';
+import PanelCreditoPos, { errorCredito } from './PanelCreditoPos.jsx';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { describirPlan } from '../utils/planes.js';
 import Modal from './Modal.jsx';
 import InicioMembresiaSelector from './InicioMembresiaSelector.jsx';
 import MembresiaRegistradaPanel from './MembresiaRegistradaPanel.jsx';
-import PhoneInput from './PhoneInput.jsx';
+import CamposTelefonoAlumno, { erroresTelefonoAlumno, esMenor } from './CamposTelefonoAlumno.jsx';
 import AvisoMembresiasVigentes, { useMembresiasVigentes } from './AvisoMembresiasVigentes.jsx';
 import CampoDescuentoPlan, { errorDescuentoPlan } from './CampoDescuentoPlan.jsx';
 
+const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
 const fmt = (n) => `$${Number(n || 0).toFixed(2)}`;
 
 // Convierte un apartado de plan de la tienda en linea en una membresia real: el staff liga
@@ -36,7 +39,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
     nombre: apartado.clienteNombre,
     telefono: apartado.clienteTelefono ? `+52 ${String(apartado.clienteTelefono).replace(/\D/g, '').slice(-10)}` : '',
     email: apartado.clienteEmail || '',
-    fechaNacimiento: '',
+    fechaNacimiento: '', menorDeEdad: false, tutorNombre: '', telefonoCompartido: false,
   });
 
   const [disciplinaIds, setDisciplinaIds] = useState([]);
@@ -46,6 +49,14 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
   const [pagoAdicional, setPagoAdicional] = useState('');
   const [metodoPago, setMetodoPago] = useState('EFECTIVO');
   const [enviando, setEnviando] = useState(false);
+  const [credito, setCredito] = useState(CREDITO_VACIO);
+  const porTransferencia = apartado.metodoAnticipo === 'TRANSFERENCIA';
+  const [comprobanteMostrado, setComprobanteMostrado] = useState(false);
+  // Otro alumno (o alumno nuevo): lo capturado para el cobro a credito ya no vale.
+  useEffect(() => {
+    setCredito(CREDITO_VACIO);
+    if (modo === 'nuevo') setMetodoPago((m) => (m === 'CREDITO' ? 'EFECTIVO' : m));
+  }, [alumnoSel?.id, modo]);
   // Si el alumno existente ya tiene otra membresia vigente: aviso de horarios con casilla.
   const vigentes = useMembresiasVigentes(modo === 'existente' ? alumnoSel?.id : null, apartado.planId);
   const [aceptaAvisoCruce, setAceptaAvisoCruce] = useState(false);
@@ -80,10 +91,14 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
   // saldo y el resto es su cambio (el backend hace el mismo calculo). En tarjeta/transferencia
   // no hay cambio, asi que no puede pasar del saldo.
   const recibido = Number(pagoAdicional || 0);
-  const esEfectivo = metodoPago === 'EFECTIVO';
-  const adicional = esEfectivo ? Math.min(recibido, saldoTrasAnticipo) : recibido;
-  const cambio = esEfectivo ? Math.max(0, recibido - saldoTrasAnticipo) : 0;
-  const saldoFinal = Math.max(0, saldoTrasAnticipo - adicional);
+  const aCredito = metodoPago === 'CREDITO';
+  const deja = aCredito && credito.abono !== '' ? Number(credito.abono) : 0;
+  const cobro = calcularCobro(saldoTrasAnticipo, pagoAdicional, metodoPago);
+  const adicional = aCredito ? deja : cobro.aplicado;
+  const cambio = aCredito
+    ? (deja > 0 && credito.metodoAbono === 'EFECTIVO' ? Math.max(0, Number(credito.recibido || 0) - deja) : 0)
+    : cobro.cambio;
+  const saldoFinal = aCredito ? 0 : Math.max(0, saldoTrasAnticipo - adicional);
   // Despues de dar de alta: pantalla final con cambio, QR (alumno nuevo) y ticket.
   const [resultado, setResultado] = useState(null); // { apartado, alumnoNuevo, cambio }
   const requiereDisciplinas = plan && !plan.accesoCompleto && plan.disciplinaIds?.length > 0;
@@ -117,6 +132,11 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
       notify('El nombre del alumno es obligatorio', 'error');
       return;
     }
+    const faltan = modo === 'nuevo' ? Object.values(erroresTelefonoAlumno(nuevo)) : [];
+    if (faltan.length) {
+      notify(faltan[0], 'error');
+      return;
+    }
     if (vigentes.bloqueado) {
       notify('El alumno ya tiene este plan vigente; para extenderlo usa Renovar', 'error');
       return;
@@ -133,14 +153,19 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
       notify('Para cobrar en mostrador necesitas un corte de caja abierto', 'error');
       return;
     }
-    if (!esEfectivo && recibido > saldoTrasAnticipo) {
-      notify(`Con ${metodoPago.toLowerCase()} no hay cambio: el cobro no puede pasar del saldo (${fmt(saldoTrasAnticipo)})`, 'error');
+    const errorCobro = aCredito ? errorCredito(credito, saldoTrasAnticipo, !!corteAbierto) : cobro.error;
+    if (errorCobro) {
+      notify(errorCobro, 'error');
+      return;
+    }
+    if (porTransferencia && !comprobanteMostrado) {
+      notify('Pide el comprobante de la transferencia y marca la casilla', 'error');
       return;
     }
     const nombreAlumno = modo === 'existente' ? alumnoSel.nombre : nuevo.nombre.trim();
     const ok = await confirmDialog(
       `¿Dar de alta "${plan.nombre}" para ${nombreAlumno}${modo === 'nuevo' ? ' (alumno nuevo)' : ''}? ` +
-      `El anticipo de ${fmt(anticipo)} queda como primer pago${adicional > 0 ? ` y se cobran ${fmt(adicional)} ahora` : ''}` +
+      `El anticipo de ${fmt(anticipo)} queda como primer pago${adicional > 0 ? ` y se cobran ${fmt(adicional)} ahora` : ''}${aCredito ? `; ${fmt(saldoTrasAnticipo - deja)} quedan a crédito` : ''}` +
       `${cambio > 0 ? `; cambio a entregar: ${fmt(cambio)}` : ''}.`,
     );
     if (!ok) return;
@@ -154,6 +179,9 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
           telefono: nuevo.telefono || null,
           email: nuevo.email.trim() || null,
           fechaNacimiento: nuevo.fechaNacimiento || null,
+          menorDeEdad: nuevo.menorDeEdad,
+          tutorNombre: nuevo.menorDeEdad ? nuevo.tutorNombre.trim() : null,
+          telefonoCompartido: nuevo.telefonoCompartido,
         } : null,
         disciplinaIds,
         // null = automatico (el backend aplica la regla de clase disponible hoy)
@@ -161,8 +189,15 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
         sucursalPreferidaId: inicio.sucursalId || null,
         descuento: Number(descuento || 0),
         // Se manda lo RECIBIDO: en efectivo el backend abona hasta el saldo y guarda el cambio.
-        montoPagoAdicional: recibido > 0 ? recibido : null,
+        montoPagoAdicional: aCredito
+          ? (deja > 0 && credito.metodoAbono === 'EFECTIVO' ? Number(credito.recibido) : null)
+          : recibido > 0 ? recibido : null,
         metodoPago,
+        comprobanteMostrado: porTransferencia ? comprobanteMostrado : null,
+        creditoQr: aCredito && credito.qr ? credito.qr : null,
+        creditoIdentificacionValidada: aCredito && !credito.qr ? true : null,
+        creditoAbono: aCredito ? deja : null,
+        creditoMetodoAbono: deja > 0 ? credito.metodoAbono : null,
         aceptaAvisoCruce: vigentes.requiereAviso ? aceptaAvisoCruce : null,
       });
       notify(`Membresía dada de alta para ${nombreAlumno}`, 'success');
@@ -209,7 +244,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
             <p className="text-xs text-amber-700 mt-1">⚠️ Al apartar en línea aceptó el aviso: ya tenía otra membresía, debe validar que los horarios no se crucen.</p>
           )}
           <p className="text-xs text-gray-500 mt-1">
-            Plan <strong>{apartado.planNombre}</strong> · anticipo pagado con tarjeta: <strong>{fmt(anticipo)}</strong>
+            Plan <strong>{apartado.planNombre}</strong> · anticipo pagado {porTransferencia ? 'por transferencia' : 'con tarjeta'}: <strong>{fmt(anticipo)}</strong>
           </p>
           {plan && <p className="text-xs text-gray-400 mt-1">{describirPlan(plan)}</p>}
           {plan === null && coincidencias !== null && (
@@ -285,9 +320,8 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
                 <label className="block text-xs font-medium text-gray-600 mb-1">Nombre completo *</label>
                 <input maxLength={150} className="input" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
               </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Teléfono</label>
-                <PhoneInput value={nuevo.telefono} onChange={(v) => setNuevo({ ...nuevo, telefono: v })} />
+              <div className="sm:col-span-2">
+                <CamposTelefonoAlumno valor={nuevo} onChange={(c) => setNuevo((n) => ({ ...n, ...c }))} />
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Correo</label>
@@ -295,7 +329,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Fecha de nacimiento</label>
-                <input className="input" type="date" value={nuevo.fechaNacimiento} onChange={(e) => setNuevo({ ...nuevo, fechaNacimiento: e.target.value })} />
+                <input className="input" type="date" value={nuevo.fechaNacimiento} onChange={(e) => setNuevo({ ...nuevo, fechaNacimiento: e.target.value, ...(e.target.value ? { menorDeEdad: esMenor(e.target.value), ...(esMenor(e.target.value) ? {} : { tutorNombre: '', telefonoCompartido: false }) } : {}) })} />
               </div>
               <p className="sm:col-span-2 text-xs text-gray-400">Se precargaron los datos que dejó el cliente al apartar; corrígelos si hace falta. Al registrarlo se le envía su QR por correo.</p>
             </div>
@@ -328,44 +362,26 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
 
         <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm space-y-1">
           <div className="flex justify-between"><span>Total de la membresía</span><span>{fmt(total)}</span></div>
-          <div className="flex justify-between text-emerald-700"><span>Anticipo ya pagado (tarjeta)</span><span>− {fmt(anticipo)}</span></div>
+          <div className="flex justify-between text-emerald-700"><span>Anticipo ya pagado ({porTransferencia ? 'transferencia' : 'tarjeta'})</span><span>− {fmt(anticipo)}</span></div>
           {adicional > 0 && <div className="flex justify-between text-emerald-700"><span>Pago en mostrador</span><span>− {fmt(adicional)}</span></div>}
+          {aCredito && <div className="flex justify-between text-amber-700"><span>A crédito (en su cuenta)</span><span>− {fmt(saldoTrasAnticipo - deja)}</span></div>}
           <div className="flex justify-between font-semibold border-t border-gray-200 pt-1"><span>Saldo pendiente</span><span>{fmt(saldoFinal)}</span></div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {esEfectivo ? 'Recibido en efectivo (opcional)' : 'Cobrar ahora (opcional)'}
-            </label>
-            <input max="99999999.99" className="input" type="number" step="0.01" min="0" placeholder={`Resta ${fmt(saldoTrasAnticipo)}`} value={pagoAdicional}
-              onChange={(e) => setPagoAdicional(e.target.value)} />
-            {saldoTrasAnticipo > 0 && !pagoAdicional && (
-              <button type="button" className="text-xs text-brand-600 hover:underline mt-1" onClick={() => setPagoAdicional(String(saldoTrasAnticipo))}>
-                Cobrar exacto ({fmt(saldoTrasAnticipo)})
-              </button>
-            )}
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Método</label>
-            <select className="input" value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)}>
-              <option value="EFECTIVO">Efectivo</option>
-              <option value="TARJETA">Tarjeta</option>
-              <option value="TRANSFERENCIA">Transferencia</option>
-              <option value="OTRO">Otro</option>
-            </select>
-          </div>
-        </div>
-        {cambio > 0 && (
-          <div className="flex justify-between items-center bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-            <span className="text-sm text-emerald-800">Cambio a entregar</span>
-            <span className="text-xl font-bold text-emerald-700">{fmt(cambio)}</span>
-          </div>
+        <CamposCobro key={modo} total={saldoTrasAnticipo} monto={pagoAdicional} metodoPago={metodoPago} opcional conCredito={modo === 'existente'}
+          onChange={(v) => { if (v.metodoPago !== metodoPago) setCredito(CREDITO_VACIO); setPagoAdicional(v.monto); setMetodoPago(v.metodoPago); }}>
+          {alumnoSel
+            ? <PanelCreditoPos total={saldoTrasAnticipo} valor={credito} onChange={setCredito} corteAbierto={!!corteAbierto}
+                alumnoFijo={{ id: alumnoSel.id, nombre: alumnoSel.nombre }} concepto="membresía" />
+            : <p className="text-sm text-amber-700">Primero elige al alumno.</p>}
+        </CamposCobro>
+        {porTransferencia && (
+          <label className="flex items-start gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 cursor-pointer">
+            <input type="checkbox" className="mt-0.5 w-5 h-5 shrink-0" checked={comprobanteMostrado} onChange={(e) => setComprobanteMostrado(e.target.checked)} />
+            <span>El cliente <strong>me mostró el comprobante</strong> de la transferencia de {fmt(anticipo)}</span>
+          </label>
         )}
-        {!esEfectivo && recibido > saldoTrasAnticipo && (
-          <p className="text-xs text-red-600">Con {metodoPago.toLowerCase()} no hay cambio: el cobro no puede pasar de {fmt(saldoTrasAnticipo)}.</p>
-        )}
-        {adicional > 0 && !corteAbierto && (
+        {adicional > 0 && !aCredito && !corteAbierto && (
           <p className="text-xs text-red-600">
             ⚠️ Para cobrar en mostrador necesitas <Link to="/cortes-caja" className="underline">abrir un corte de caja</Link>. Sin cobro adicional no hace falta.
           </p>
@@ -376,7 +392,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
 
         <div className="flex gap-2">
           <button type="button" className="btn-secondary flex-1" onClick={onClose}>Cancelar</button>
-          <button className="btn-primary flex-1" disabled={enviando || !plan || vigentes.bloqueado || !!errorDescuentoPlan(plan, descuento) || (vigentes.requiereAviso && !aceptaAvisoCruce)}>
+          <button className="btn-primary flex-1" disabled={enviando || !plan || vigentes.bloqueado || (porTransferencia && !comprobanteMostrado) || (aCredito && (!credito.cuenta || !!credito.cuenta.bloqueo)) || !!errorDescuentoPlan(plan, descuento) || (vigentes.requiereAviso && !aceptaAvisoCruce)}>
             {enviando ? 'Dando de alta...' : 'Dar de alta membresía'}
           </button>
         </div>

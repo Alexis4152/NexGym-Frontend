@@ -7,7 +7,13 @@ export const getPublicCentro = (slug) => publicApi.get(`/public/centros/${slug}`
 export const getPublicApartables = (slug) => publicApi.get(`/public/centros/${slug}/apartables`);
 export const getPublicPlanes = (slug) => publicApi.get(`/public/centros/${slug}/planes`);
 export const crearPublicApartado = (slug, data) => publicApi.post(`/public/centros/${slug}/apartados`, data);
-export const crearPublicApartadoPlan = (slug, data) => publicApi.post(`/public/centros/${slug}/apartados-plan`, data);
+// multipart: los datos como JSON y, por transferencia, su comprobante (opcional).
+export const crearPublicApartadoPlan = (slug, data, comprobante) => {
+  const form = new FormData();
+  form.append('datos', new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  if (comprobante) form.append('comprobante', comprobante);
+  return publicApi.post(`/public/centros/${slug}/apartados-plan`, form);
+};
 
 // Seguimiento de un apartado de productos sin cuenta (homologado con DemoPV). Van por POST
 // para no dejar el telefono en la URL.

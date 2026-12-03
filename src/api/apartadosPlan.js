@@ -8,3 +8,5 @@ export const cancelarApartadoPlan = (id, data) => api.post(`/apartados-plan/${id
 export const alumnosCoincidentes = (id) => api.get(`/apartados-plan/${id}/alumnos-coincidentes`);
 // { alumnoId } o { nuevoAlumno: {...} } + disciplinaIds, fechaInicio, descuento, montoPagoAdicional, metodoPago
 export const convertirApartadoPlan = (id, data) => api.post(`/apartados-plan/${id}/convertir`, data);
+// Confirma que el deposito (transferencia) del anticipo llego.
+export const validarAnticipoApartadoPlan = (id) => api.post(`/apartados-plan/${id}/validar-anticipo`);
