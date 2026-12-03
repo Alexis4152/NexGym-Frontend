@@ -245,12 +245,12 @@ export default function CentroInfo() {
           </fieldset>
           {isSuperAdmin && (
             <div className="border-t border-gray-100 pt-4">
-              <h2 className="font-semibold text-gray-800 mb-1">Pago con tarjeta en membresías</h2>
+              <h2 className="font-semibold text-gray-800 mb-1">Pago con tarjeta</h2>
               <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
                 <input type="checkbox" className="mt-1" checked={!!form.apartadosPagoTarjeta} onChange={(e) => setForm({ ...form, apartadosPagoTarjeta: e.target.checked })} />
                 <span>
-                  Permitir pagar membresías con tarjeta
-                  <span className="block text-xs text-amber-700">Solo el super administrador ve esta opción. Aplica al registrar, renovar, abonar, dar de alta un apartado y en el anticipo de la tienda en línea. En la tienda todavía no hay un banco conectado: no se cobra de verdad, pero el anticipo se registra como pagado.</span>
+                  Permitir pagar con tarjeta
+                  <span className="block text-xs text-amber-700">Solo el super administrador ve esta opción. Aplica a todos los cobros: punto de venta, membresías, apartados, abonos y el anticipo de la tienda en línea. En la tienda todavía no hay un banco conectado: no se cobra de verdad, pero el anticipo se registra como pagado.</span>
                 </span>
               </label>
             </div>

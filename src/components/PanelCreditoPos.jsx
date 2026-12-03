@@ -7,14 +7,9 @@ import AbonoModal from './AbonoModal.jsx';
 import AvisoSinCorte from './AvisoSinCorte.jsx';
 import BuscarAlumnoCredito from './BuscarAlumnoCredito.jsx';
 import CamaraScanner from './CamaraScanner.jsx';
-import { AVISO_SIN_TARJETA, useMetodosPago } from './CobroPos.jsx';
+import { useMetodosPago } from './CobroPos.jsx';
 
 const fmt = (n) => `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const METODOS_ABONO = [
-  { value: 'EFECTIVO', label: '💵 Efectivo' },
-  { value: 'TARJETA', label: '💳 Tarjeta' },
-  { value: 'TRANSFERENCIA', label: '🏦 Transfer.' },
-];
 
 /** Interes que se suma por lo que se lleva a credito (total - lo que deja). */
 export function interesCompra(cuenta, total, abonoNum) {
@@ -46,8 +41,7 @@ export default function PanelCreditoPos({ total, valor, onChange, deshabilitado,
   const [camara, setCamara] = useState(false);
   const inputRef = useRef(null);
   const { hasPermiso } = useAuth();
-  // Con alumnoFijo se cobra una membresia: la tarjeta sigue el interruptor del super admin.
-  const sinTarjeta = useMetodosPago(false, !!alumnoFijo).some((m) => m.deshabilitado);
+  const metodosAbono = useMetodosPago();
   const [abonando, setAbonando] = useState(false);
   const [sinQr, setSinQr] = useState(false); // no trae QR: buscarlo y validar su identificacion
   const { cuenta, abono, metodoAbono, recibido } = valor;
@@ -143,7 +137,7 @@ export default function PanelCreditoPos({ total, valor, onChange, deshabilitado,
         {abonando && createPortal(
           // Sin dejar pasar el envio: si el panel esta dentro de otro formulario, tambien lo enviaria.
           <div onSubmit={(e) => e.stopPropagation()}>
-            <AbonoModal cuenta={cuenta} sinTarjeta={sinTarjeta} onClose={() => setAbonando(false)}
+            <AbonoModal cuenta={cuenta} onClose={() => setAbonando(false)}
               onRegistrado={() => { setAbonando(false); refrescar(); }} />
           </div>,
           document.body,
@@ -195,16 +189,15 @@ export default function PanelCreditoPos({ total, valor, onChange, deshabilitado,
 
       {abonoNum > 0 && (
         <div className="space-y-2">
-          <div className="grid grid-cols-3 gap-2">
-            {METODOS_ABONO.map((m) => (
-              <button key={m.value} type="button" disabled={sinTarjeta && m.value === 'TARJETA'} onClick={() => set({ metodoAbono: m.value, recibido: '' })}
-                className={'disabled:opacity-40 disabled:cursor-not-allowed py-2 rounded-lg text-xs font-semibold border-2 ' + (metodoAbono === m.value
+          <div className={'grid gap-2 ' + (metodosAbono.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+            {metodosAbono.map((m) => (
+              <button key={m.value} type="button" onClick={() => set({ metodoAbono: m.value, recibido: '' })}
+                className={'py-2 rounded-lg text-xs font-semibold border-2 ' + (metodoAbono === m.value
                   ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50')}>
                 {m.label}
               </button>
             ))}
           </div>
-          {sinTarjeta && <p className="text-xs text-gray-500">{AVISO_SIN_TARJETA}</p>}
           {metodoAbono === 'EFECTIVO' && (
             <div>
               <label className="text-xs font-medium text-gray-500 block">¿Con cuánto paga?</label>

@@ -66,18 +66,19 @@ export default function VentaPos() {
   // sucursal activa). Sin esto un dueño veia el inventario sumado de todas sus sucursales.
   const [sucursalActual, setSucursalActual] = useState(null);
   const sucursalVenta = corteAbierto?.cajaSucursalId ?? actingSucursalId ?? sucursalActual ?? '';
-  // Creditos (fiado): con el modulo activo en el centro, "Otro" se vuelve "Credito" (solo para
+  // Creditos (fiado): con el modulo activo en el centro aparece "Credito" (solo para
   // quien tiene permiso de otorgarlo). Se vuelve a leer si cambian la configuracion del centro.
   const [creditosActivo, setCreditosActivo] = useState(false);
+  const [conTarjeta, setConTarjeta] = useState(false);
   useEffect(() => {
-    const cargar = () => getCentroActual().then(({ data }) => { setCreditosActivo(!!data.data?.creditosActivo); setSucursalActual(data.data?.sucursalId ?? null); }).catch(() => {});
+    const cargar = () => getCentroActual().then(({ data }) => { setCreditosActivo(!!data.data?.creditosActivo); setConTarjeta(!!data.data?.apartadosPagoTarjeta); setSucursalActual(data.data?.sucursalId ?? null); }).catch(() => {});
     cargar();
     window.addEventListener('centro-actualizado', cargar);
     return () => window.removeEventListener('centro-actualizado', cargar);
   }, []);
   const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
   const [credito, setCredito] = useState(CREDITO_VACIO);
-  const metodosPago = metodosDePago(creditosActivo, hasPermiso('CREDITOS_OTORGAR'));
+  const metodosPago = metodosDePago(conTarjeta, creditosActivo && hasPermiso('CREDITOS_OTORGAR'));
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   // Texto con el que se pidieron los resultados que se ven: si no coincide con lo escrito, la

@@ -24,7 +24,7 @@ export function calcularCobro(total, monto, metodoPago) {
  * renovacion, "Registrar pago" y los apartados. Con conCredito, children es lo que se captura al elegir Crédito.
  */
 export default function CamposCobro({ total, monto, metodoPago, onChange, opcional = false, conCredito = false, children }) {
-  const metodos = useMetodosPago(conCredito, true);
+  const metodos = useMetodosPago(conCredito);
   const { esEfectivo, error } = calcularCobro(total, monto, metodoPago);
   return (
     <div className="space-y-3">

@@ -3,18 +3,15 @@ import * as creditosApi from '../api/creditos';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 import AvisoSinCorte, { useCorteAbierto } from './AvisoSinCorte.jsx';
+import { useMetodosPago } from './CobroPos.jsx';
 import Modal from './Modal.jsx';
 
 const fmt = (n) => `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const METODOS_ABONO = [
-  { value: 'EFECTIVO', label: '💵 Efectivo' },
-  { value: 'TARJETA', label: '💳 Tarjeta' },
-  { value: 'TRANSFERENCIA', label: '🏦 Transfer.' },
-];
 
 /** Cobrar un abono a la deuda de un alumno. cuenta = { alumnoId, nombre, saldo }. */
-export default function AbonoModal({ cuenta, sinTarjeta = false, onClose, onRegistrado }) {
+export default function AbonoModal({ cuenta, onClose, onRegistrado }) {
   const { notify, confirmDialog } = useNotify();
+  const metodos = useMetodosPago();
   const saldo = Number(cuenta.saldo);
   const [monto, setMonto] = useState('');
   const [metodo, setMetodo] = useState('EFECTIVO');
@@ -63,10 +60,10 @@ export default function AbonoModal({ cuenta, sinTarjeta = false, onClose, onRegi
             <button type="button" className="btn-secondary text-xs !px-3 shrink-0" onClick={() => { setMonto(String(saldo)); setRecibido(''); }}>Todo</button>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          {METODOS_ABONO.map((m) => (
-            <button key={m.value} type="button" disabled={sinTarjeta && m.value === 'TARJETA'} onClick={() => { setMetodo(m.value); setRecibido(''); }}
-              className={'disabled:opacity-40 disabled:cursor-not-allowed py-2 rounded-lg text-sm font-semibold border-2 ' + (metodo === m.value ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50')}>
+        <div className={'grid gap-2 ' + (metodos.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+          {metodos.map((m) => (
+            <button key={m.value} type="button" onClick={() => { setMetodo(m.value); setRecibido(''); }}
+              className={'py-2 rounded-lg text-sm font-semibold border-2 ' + (metodo === m.value ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50')}>
               {m.label}
             </button>
           ))}

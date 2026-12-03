@@ -8,53 +8,40 @@ import { useAuth } from '../context/AuthContext.jsx';
 export const MAX_DINERO = 9999999999.99;
 const fmt = (n) => `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export const AVISO_SIN_TARJETA = '🔒 El pago con tarjeta está deshabilitado en las membresías.';
-
 const METODOS = [
   { value: 'EFECTIVO', label: '💵 Efectivo' },
   { value: 'TARJETA', label: '💳 Tarjeta' },
   { value: 'TRANSFERENCIA', label: '🏦 Transfer.' },
-  { value: 'OTRO', label: '🔖 Otro' },
 ];
 
-/** Con el modulo de creditos activo "Otro" se quita, y "Crédito" sale a quien puede otorgarlo. */
-export function metodosDePago(creditosActivo, puedeCredito) {
-  if (!creditosActivo) return METODOS;
-  return [...METODOS.filter((m) => m.value !== 'OTRO'), ...(puedeCredito ? [{ value: 'CREDITO', label: '📒 Crédito' }] : [])];
+/** Efectivo y transferencia siempre; tarjeta si el super admin la activo; "Crédito" a quien puede otorgarlo. */
+export function metodosDePago(conTarjeta, conCredito) {
+  return [...METODOS.filter((m) => m.value !== 'TARJETA' || conTarjeta), ...(conCredito ? [{ value: 'CREDITO', label: '📒 Crédito' }] : [])];
 }
 
-/**
- * Metodos disponibles en este centro para quien cobra. permitirCredito = esta pantalla acepta credito.
- * deMembresia = respeta el interruptor de tarjeta del super admin (si esta apagado, el boton sale deshabilitado).
- */
-export function useMetodosPago(permitirCredito = false, deMembresia = false) {
+/** Metodos disponibles en este centro para quien cobra. permitirCredito = esta pantalla acepta credito. */
+export function useMetodosPago(permitirCredito = false) {
   const { hasPermiso } = useAuth();
-  const [creditosActivo, setCreditosActivo] = useState(false);
-  const [tarjeta, setTarjeta] = useState(!deMembresia);
+  const [centro, setCentro] = useState(null);
   useEffect(() => {
-    getCentroActual().then(({ data }) => {
-      setCreditosActivo(!!data.data?.creditosActivo);
-      if (deMembresia) setTarjeta(!!data.data?.apartadosPagoTarjeta);
-    }).catch(() => {});
-  }, [deMembresia]);
-  return metodosDePago(creditosActivo, permitirCredito && hasPermiso('CREDITOS_OTORGAR'))
-    .map((m) => (m.value === 'TARJETA' && !tarjeta ? { ...m, deshabilitado: true } : m));
+    getCentroActual().then(({ data }) => setCentro(data.data)).catch(() => {});
+  }, []);
+  return metodosDePago(!!centro?.apartadosPagoTarjeta, permitirCredito && !!centro?.creditosActivo && hasPermiso('CREDITOS_OTORGAR'));
 }
 
 export function BotonesMetodo({ metodos, value, onChange }) {
   return (
     <div>
       <p className="text-xs font-medium text-gray-600 mb-1">Método de pago</p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={'grid gap-2 ' + (metodos.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
         {metodos.map((m) => (
-          <button key={m.value} type="button" aria-pressed={value === m.value} disabled={m.deshabilitado} onClick={() => onChange(m.value)}
-            className={'py-2.5 rounded-lg text-sm font-semibold border-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ' + (value === m.value
+          <button key={m.value} type="button" aria-pressed={value === m.value} onClick={() => onChange(m.value)}
+            className={'py-2.5 rounded-lg text-sm font-semibold border-2 transition-colors ' + (value === m.value
               ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50')}>
             {m.label}
           </button>
         ))}
       </div>
-      {metodos.some((m) => m.deshabilitado) && <p className="text-xs text-gray-500 mt-1">{AVISO_SIN_TARJETA}</p>}
     </div>
   );
 }
