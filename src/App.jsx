@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import PrivateRoute from './components/PrivateRoute.jsx';
 
@@ -52,6 +52,7 @@ import AvisoPrivacidad from './pages/AvisoPrivacidad.jsx';
 import TerminosCondiciones from './pages/TerminosCondiciones.jsx';
 import Privacidad from './pages/Privacidad.jsx';
 import AceptarTerminos from './pages/AceptarTerminos.jsx';
+import Mantenimiento from './pages/Mantenimiento.jsx';
 
 export default function App() {
   return (
@@ -156,13 +157,10 @@ export default function App() {
         <Route path="/caja" element={<PrivateRoute section="CAJA"><Caja /></PrivateRoute>} />
         <Route path="/cortes-caja" element={<PrivateRoute section="TIENDA"><CortesCaja /></PrivateRoute>} />
 
-        {/* Reportes: cada sub-reporte es su propia ruta, mismo componente Reportes.jsx */}
+        {/* Reportes: un solo catalogo (estilo corporacion). Las rutas de los antiguos tableros
+            (/reportes/finanzas, /reportes/tienda...) quedan como redireccion por si alguien las guardo. */}
         <Route path="/reportes" element={<PrivateRoute section="REPORTES"><Reportes /></PrivateRoute>} />
-        <Route path="/reportes/finanzas" element={<PrivateRoute section="REPORTES"><Reportes /></PrivateRoute>} />
-        <Route path="/reportes/tienda" element={<PrivateRoute section="REPORTES"><Reportes /></PrivateRoute>} />
-        <Route path="/reportes/membresias" element={<PrivateRoute section="REPORTES"><Reportes /></PrivateRoute>} />
-        <Route path="/reportes/alumnos" element={<PrivateRoute section="REPORTES"><Reportes /></PrivateRoute>} />
-        <Route path="/reportes/operacion" element={<PrivateRoute section="REPORTES"><Reportes /></PrivateRoute>} />
+        <Route path="/reportes/*" element={<Navigate to="/reportes" replace />} />
 
         <Route path="/notificaciones" element={<PrivateRoute section="NOTIFICACIONES"><Notificaciones /></PrivateRoute>} />
 
@@ -174,6 +172,7 @@ export default function App() {
         <Route path="/centros" element={<PrivateRoute superAdminOnly><Centros /></PrivateRoute>} />
         <Route path="/correo-sistema" element={<PrivateRoute superAdminOnly><CorreoSistema /></PrivateRoute>} />
         <Route path="/solicitudes-arco" element={<PrivateRoute superAdminOnly><SolicitudesArco /></PrivateRoute>} />
+        <Route path="/mantenimiento" element={<PrivateRoute superAdminOnly><Mantenimiento /></PrivateRoute>} />
         <Route path="/mis-solicitudes-arco" element={<PrivateRoute><MisSolicitudesArco /></PrivateRoute>} />
       </Route>
     </Routes>

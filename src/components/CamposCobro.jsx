@@ -1,4 +1,5 @@
 import { BotonesMetodo, EfectivoRecibido, useMetodosPago } from './CobroPos.jsx';
+import { tx } from '../i18n';
 
 const fmt = (n) => `$${Number(n || 0).toFixed(2)}`;
 
@@ -10,7 +11,7 @@ export function calcularCobro(total, monto, metodoPago) {
   const recibido = Number(monto || 0);
   const esEfectivo = metodoPago === 'EFECTIVO';
   const error = !esEfectivo && recibido > total
-    ? `Con ${metodoPago.toLowerCase()} no hay cambio: el pago no puede pasar de ${fmt(total)}`
+    ? tx('Con {0} no hay cambio: el pago no puede pasar de {1}', tx(metodoPago).toLowerCase(), fmt(total))
     : null;
   return {
     recibido, esEfectivo, error,
@@ -31,15 +32,15 @@ export default function CamposCobro({ total, monto, metodoPago, onChange, opcion
       <BotonesMetodo metodos={metodos} value={metodoPago} onChange={(m) => { if (m !== metodoPago) onChange({ monto: '', metodoPago: m }); }} />
       {metodoPago === 'CREDITO' ? children : esEfectivo ? (
         <EfectivoRecibido total={total} value={monto} parcial onChange={(v) => onChange({ monto: v, metodoPago })}
-          titulo={`¿Con cuánto paga?${opcional ? ' (opcional)' : ''}`} />
+          titulo={tx('¿Con cuánto paga?') + (opcional ? ' (' + tx('opcional') + ')' : '')} />
       ) : (
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">Monto a cobrar{opcional ? ' (opcional)' : ''}</label>
+          <label className="block text-xs font-medium text-gray-600 mb-1">{tx('Monto a cobrar')}{opcional ? ' (' + tx('opcional') + ')' : ''}</label>
           <div className="flex gap-2">
-            <input min="0" max="99999999.99" className="input" type="number" step="0.01" aria-label="Monto a cobrar" value={monto}
+            <input min="0" max="99999999.99" className="input" type="number" step="0.01" aria-label={tx('Monto a cobrar')} value={monto}
               onChange={(e) => onChange({ monto: e.target.value, metodoPago })} />
             <button type="button" className="btn-secondary text-xs !px-3 shrink-0" disabled={!(total > 0)}
-              onClick={() => onChange({ monto: String(total), metodoPago })}>Exacto {fmt(total)}</button>
+              onClick={() => onChange({ monto: String(total), metodoPago })}>{tx('Exacto')} {fmt(total)}</button>
           </div>
         </div>
       )}

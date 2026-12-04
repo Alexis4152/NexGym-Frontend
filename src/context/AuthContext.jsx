@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import * as authApi from '../api/auth';
-import { applyBrandColor } from '../utils/theme';
+import { applyDefaultBrand } from '../utils/theme';
 
 const AuthContext = createContext(null);
 
@@ -28,6 +28,7 @@ export function AuthProvider({ children }) {
         localStorage.removeItem('nexorasport_token');
         localStorage.removeItem('nexorasport_user');
         setUser(null);
+        applyDefaultBrand();
       })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -36,7 +37,6 @@ export function AuthProvider({ children }) {
   function persistUser(u) {
     localStorage.setItem('nexorasport_user', JSON.stringify(u));
     setUser(u);
-    if (u?.centroId) applyBrandColor(u.colorPrimario);
   }
 
   async function login(email, password) {
@@ -66,6 +66,9 @@ export function AuthProvider({ children }) {
       setUser(null);
       setActingCentroId(null);
       setActingSucursalId(null);
+      // Sin sesion no hay centro: el login vuelve al color por defecto (el del centro lo
+      // pinta Layout al cargar el centro actual).
+      applyDefaultBrand();
     }
   }
 

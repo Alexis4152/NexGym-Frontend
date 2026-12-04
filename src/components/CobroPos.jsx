@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getCentroActual } from '../api/centros';
 import { useAuth } from '../context/AuthContext.jsx';
+import { tx } from '../i18n';
 
 // Cobro como en el punto de venta (metodos, billetes y cambio). Lo usan el POS, las membresias y
 // los apartados, para que se cobre igual en todos lados.
@@ -9,14 +10,14 @@ export const MAX_DINERO = 9999999999.99;
 const fmt = (n) => `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const METODOS = [
-  { value: 'EFECTIVO', label: '💵 Efectivo' },
-  { value: 'TARJETA', label: '💳 Tarjeta' },
-  { value: 'TRANSFERENCIA', label: '🏦 Transfer.' },
+  { value: 'EFECTIVO', label: '💵 ' + tx('Efectivo') },
+  { value: 'TARJETA', label: '💳 ' + tx('Tarjeta') },
+  { value: 'TRANSFERENCIA', label: '🏦 ' + tx('Transfer.') },
 ];
 
 /** Efectivo y transferencia siempre; tarjeta si el super admin la activo; "Crédito" a quien puede otorgarlo. */
 export function metodosDePago(conTarjeta, conCredito) {
-  return [...METODOS.filter((m) => m.value !== 'TARJETA' || conTarjeta), ...(conCredito ? [{ value: 'CREDITO', label: '📒 Crédito' }] : [])];
+  return [...METODOS.filter((m) => m.value !== 'TARJETA' || conTarjeta), ...(conCredito ? [{ value: 'CREDITO', label: '📒 ' + tx('Crédito') }] : [])];
 }
 
 /** Metodos disponibles en este centro para quien cobra. permitirCredito = esta pantalla acepta credito. */
@@ -32,7 +33,7 @@ export function useMetodosPago(permitirCredito = false) {
 export function BotonesMetodo({ metodos, value, onChange }) {
   return (
     <div>
-      <p className="text-xs font-medium text-gray-600 mb-1">Método de pago</p>
+      <p className="text-xs font-medium text-gray-600 mb-1">{tx('Método de pago')}</p>
       <div className={'grid gap-2 ' + (metodos.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
         {metodos.map((m) => (
           <button key={m.value} type="button" aria-pressed={value === m.value} onClick={() => onChange(m.value)}
@@ -59,7 +60,7 @@ function billetesPara(total) {
 }
 
 /** ¿Con cuanto paga? Billetes, otro monto y cambio. parcial = puede pagar menos (abono): no se marca como falta. */
-export function EfectivoRecibido({ total, value, onChange, deshabilitado = false, parcial = false, titulo = '¿Con cuánto paga el cliente?' }) {
+export function EfectivoRecibido({ total, value, onChange, deshabilitado = false, parcial = false, titulo = tx('¿Con cuánto paga el cliente?') }) {
   const [sumar, setSumar] = useState(false);
   const exacto = Math.round(Number(total || 0) * 100) / 100;
   const recibido = Number(value || 0);
@@ -70,7 +71,7 @@ export function EfectivoRecibido({ total, value, onChange, deshabilitado = false
       elegir: () => onChange(String(Math.min(MAX_DINERO, Math.round((Math.max(0, recibido) + v) * 100) / 100))),
     }))
     : exacto > 0 ? [
-      { key: 'exacto', label: 'Exacto', valor: exacto, exacto: true },
+      { key: 'exacto', label: tx('Exacto'), valor: exacto, exacto: true },
       ...billetesPara(exacto).map((v) => ({ key: String(v), label: `$${v.toLocaleString('es-MX')}`, valor: v })),
     ].map((b) => ({ ...b, elegido: value !== '' && recibido === b.valor, elegir: () => onChange(String(b.valor)) })) : [];
 
@@ -78,11 +79,11 @@ export function EfectivoRecibido({ total, value, onChange, deshabilitado = false
     <div>
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-gray-600">{titulo}</p>
-        <button type="button" aria-pressed={sumar} title="Para cuando paga con varios billetes: cada botón suma"
+        <button type="button" aria-pressed={sumar} title={tx('Para cuando paga con varios billetes: cada botón suma')}
           onClick={() => { setSumar((v) => !v); onChange(''); }}
           className={'px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors shrink-0 ' + (sumar
             ? 'bg-brand-100 text-brand-800 border-brand-400' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50')}>
-          {sumar ? 'Sumando billetes' : 'Sumar billetes'}
+          {sumar ? tx('Sumando billetes') : tx('Sumar billetes')}
         </button>
       </div>
       <div className="grid grid-cols-3 gap-2 mt-2">
@@ -98,18 +99,18 @@ export function EfectivoRecibido({ total, value, onChange, deshabilitado = false
       </div>
       {sumar && value !== '' && (
         <div className="flex justify-between items-start gap-2 text-sm text-gray-600 mt-2">
-          <span className="min-w-0 break-all">Recibido: <strong className="text-gray-900">{fmt(recibido)}</strong></span>
-          <button type="button" className="shrink-0 text-brand-700 font-semibold px-1" onClick={() => onChange('')}>Limpiar</button>
+          <span className="min-w-0 break-all">{tx('Recibido')}: <strong className="text-gray-900">{fmt(recibido)}</strong></span>
+          <button type="button" className="shrink-0 text-brand-700 font-semibold px-1" onClick={() => onChange('')}>{tx('Limpiar')}</button>
         </div>
       )}
-      <label className="text-xs font-medium text-gray-500 block mt-2">Otro monto</label>
-      <input min="0" max="9999999999.99" type="number" step="0.01" className="input mt-1" aria-label="Otro monto recibido" value={value}
+      <label className="text-xs font-medium text-gray-500 block mt-2">{tx('Otro monto')}</label>
+      <input min="0" max="9999999999.99" type="number" step="0.01" className="input mt-1" aria-label={tx('Otro monto recibido')} value={value}
         onChange={(e) => onChange(e.target.value)} />
       {value !== '' && !deshabilitado && (cambio < 0
-        ? (!parcial && <p className="text-sm mt-1 text-red-600">Falta por cobrar: {fmt(-cambio)}</p>)
+        ? (!parcial && <p className="text-sm mt-1 text-red-600">{tx('Falta por cobrar')}: {fmt(-cambio)}</p>)
         : (
           <div className="flex justify-between items-baseline mt-2 rounded-lg bg-emerald-50 px-3 py-2">
-            <span className="text-xs font-bold text-emerald-700 uppercase tracking-wide">Cambio</span>
+            <span className="text-xs font-bold text-emerald-700 uppercase tracking-wide">{tx('Cambio')}</span>
             <span className="text-2xl font-extrabold text-emerald-700">{fmt(cambio)}</span>
           </div>
         ))}

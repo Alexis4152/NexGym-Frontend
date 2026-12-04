@@ -1,6 +1,7 @@
+import { tx } from '../i18n';
 const NOMBRES = {
-  LUNES: 'lunes', MARTES: 'martes', MIERCOLES: 'miércoles', JUEVES: 'jueves',
-  VIERNES: 'viernes', SABADO: 'sábado', DOMINGO: 'domingo',
+  LUNES: tx('lunes'), MARTES: tx('martes'), MIERCOLES: tx('miércoles'), JUEVES: tx('jueves'),
+  VIERNES: tx('viernes'), SABADO: tx('sábado'), DOMINGO: tx('domingo'),
 };
 
 /** "MIERCOLES" -> "miércoles" (los dias vienen del enum DiaSemana del backend). */

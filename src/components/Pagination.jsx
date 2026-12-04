@@ -1,3 +1,5 @@
+import { tx } from '../i18n';
+
 const DEFAULT_PAGE_SIZES = [10, 20, 50, 100];
 
 // Modo simple (compatibilidad con todas las pantallas que ya usaban este componente):
@@ -21,14 +23,14 @@ export default function Pagination({
     return (
       <div className="flex items-center justify-between pt-4 text-sm text-gray-500">
         <span>
-          Pagina {page + 1} de {totalPages}
+          {tx('Página {0} de {1}', page + 1, totalPages)}
         </span>
         <div className="flex gap-2">
           <button className="btn-secondary" disabled={page <= 0} onClick={() => onChange(page - 1)}>
-            Anterior
+            {tx('Anterior')}
           </button>
           <button className="btn-secondary" disabled={page >= totalPages - 1} onClick={() => onChange(page + 1)}>
-            Siguiente
+            {tx('Siguiente')}
           </button>
         </div>
       </div>
@@ -38,12 +40,12 @@ export default function Pagination({
   const total = totalElements ?? 0;
   const from = total === 0 ? 0 : page * size + 1;
   const to = Math.min(total, page * size + size);
-  const conteo = total === 0 ? 'sin resultados' : countMode === 'total' ? `${total} en total` : `${from}–${to} de ${total}`;
+  const conteo = total === 0 ? tx('sin resultados') : countMode === 'total' ? tx('{0} en total', total) : tx('{0}–{1} de {2}', from, to, total);
 
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 text-sm">
       <div className="flex items-center gap-2 text-gray-500">
-        <span>Mostrar</span>
+        <span>{tx('Mostrar')}</span>
         <select
           className="input !w-auto py-1"
           value={size}
@@ -51,7 +53,7 @@ export default function Pagination({
         >
           {pageSizes.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
-        <span>por página · {conteo}</span>
+        <span>{tx('por página')} · {conteo}</span>
       </div>
 
       <div className="flex items-center gap-2">
@@ -60,15 +62,15 @@ export default function Pagination({
           disabled={page === 0}
           onClick={() => onChange(Math.max(0, page - 1))}
         >
-          ‹ Anterior
+          ‹ {tx('Anterior')}
         </button>
-        <span className="text-gray-500 text-xs">Página {totalPages === 0 ? 0 : page + 1} de {totalPages}</span>
+        <span className="text-gray-500 text-xs">{tx('Página {0} de {1}', totalPages === 0 ? 0 : page + 1, totalPages)}</span>
         <button
           className="btn-secondary py-1 px-3 text-xs disabled:opacity-40"
           disabled={page + 1 >= totalPages}
           onClick={() => onChange(page + 1)}
         >
-          Siguiente ›
+          {tx('Siguiente')} ›
         </button>
       </div>
     </div>

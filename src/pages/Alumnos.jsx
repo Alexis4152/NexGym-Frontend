@@ -14,6 +14,7 @@ import PhoneInput from '../components/PhoneInput.jsx';
 import CamposTelefonoAlumno, { erroresTelefonoAlumno, esMenor } from '../components/CamposTelefonoAlumno.jsx';
 import { generarQrDataUrl } from '../utils/qr.js';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
+import { tx } from '../i18n';
 
 // Un QR leido por un lector "escribe" el token completo + Enter; una busqueda a mano
 // nunca llega a esta longitud (ver misma nota en Asistencia.jsx).
@@ -26,12 +27,13 @@ const emptyForm = {
   menorDeEdad: false, tutorNombre: '', telefonoCompartido: false,
 };
 
-const ESTADO_LABEL = { ACTIVO: 'Activo', INACTIVO: 'Inactivo', SUSPENDIDO: 'Suspendido' };
+const ESTADO_LABEL = { ACTIVO: tx('Activo'), INACTIVO: tx('Inactivo'), SUSPENDIDO: tx('Suspendido') };
 const ESTADO_COLOR = { ACTIVO: 'bg-emerald-100 text-emerald-700', INACTIVO: 'bg-gray-100 text-gray-600', SUSPENDIDO: 'bg-amber-100 text-amber-700' };
 
 export default function Alumnos() {
   const [pageData, setPageData] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
   const [q, setQ] = useState('');
   const [disciplinas, setDisciplinas] = useState([]);
   const [modal, setModal] = useState(null);
@@ -58,14 +60,14 @@ export default function Alumnos() {
   async function handleCredito(a) {
     const dar = !a.creditoAutorizado;
     if (!(await confirmarAccion(confirmDialog,
-      dar ? `¿Permitir que ${a.nombre} compre a crédito?` : `¿Quitarle el crédito a ${a.nombre}? Lo que ya debe no cambia.`,
-      { title: dar ? 'Dar crédito' : 'Quitar crédito', confirmLabel: dar ? 'Sí, dar crédito' : 'Sí, quitar', danger: !dar }))) return;
+      dar ? tx('¿Permitir que {0} compre a crédito?', a.nombre) : tx('¿Quitarle el crédito a {0}? Lo que ya debe no cambia.', a.nombre),
+      { title: dar ? tx('Dar crédito') : tx('Quitar crédito'), confirmLabel: dar ? tx('Sí, dar crédito') : tx('Sí, quitar'), danger: !dar }))) return;
     try {
       await creditosApi.autorizarCredito(a.id, dar);
-      notify(dar ? 'Crédito autorizado' : 'Crédito retirado', 'success');
+      notify(dar ? tx('Crédito autorizado') : tx('Crédito retirado'), 'success');
       load();
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo cambiar el crédito', 'error');
+      notify(err.response?.data?.message || tx('No se pudo cambiar el crédito'), 'error');
     }
   }
 
@@ -88,7 +90,7 @@ export default function Alumnos() {
       const { data } = await alumnosApi.buscarAlumnoPorQr(q.trim());
       navigate(`/alumnos/${data.data.id}`);
     } catch {
-      notify('Ningun alumno tiene ese codigo QR', 'error');
+      notify(tx('Ningún alumno tiene ese código QR'), 'error');
     }
   }
 
@@ -100,10 +102,10 @@ export default function Alumnos() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, page]);
+  }, [q, page, size]);
 
   function load() {
-    alumnosApi.listAlumnos(q, page, 20).then(({ data }) => setPageData(data.data));
+    alumnosApi.listAlumnos(q, page, size).then(({ data }) => setPageData(data.data));
   }
 
   function openCreate() {
@@ -126,7 +128,7 @@ export default function Alumnos() {
   async function handleSubirFoto(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!(await confirmarAccion(confirmDialog, `¿Cambiar la foto de "${form.nombre}" por "${file.name}"?`))) {
+    if (!(await confirmarAccion(confirmDialog, tx('¿Cambiar la foto de "{0}" por "{1}"?', form.nombre, file.name)))) {
       e.target.value = '';
       return;
     }
@@ -136,7 +138,7 @@ export default function Alumnos() {
       setForm((f) => ({ ...f, fotoUrl: data.data.fotoUrl }));
       load();
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo subir la foto', 'error');
+      notify(err.response?.data?.message || tx('No se pudo subir la foto'), 'error');
     } finally {
       setSubiendoFoto(false);
       e.target.value = '';
@@ -153,7 +155,7 @@ export default function Alumnos() {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!form.nombre.trim()) {
-      setErrors({ nombre: 'El nombre es obligatorio' });
+      setErrors({ nombre: tx('El nombre es obligatorio') });
       return;
     }
     const faltan = erroresTelefonoAlumno(form);
@@ -166,14 +168,14 @@ export default function Alumnos() {
     try {
       if (modal.editing) {
         await alumnosApi.updateAlumno(modal.editing, payload);
-        notify('Alumno actualizado', 'success');
+        notify(tx('Alumno actualizado'), 'success');
         setModal(null);
         load();
       } else {
         const { data } = await alumnosApi.createAlumno(payload);
         const nuevo = data.data;
         notify(
-          nuevo.email ? 'Alumno registrado, su QR tambien se envio por correo' : 'Alumno registrado',
+          nuevo.email ? tx('Alumno registrado, su QR también se envió por correo') : tx('Alumno registrado'),
           'success'
         );
         setModal(null);
@@ -183,46 +185,46 @@ export default function Alumnos() {
       }
     } catch (err) {
       setErrors(err.response?.data?.data || {});
-      notify(Object.values(err.response?.data?.data || {})[0] || err.response?.data?.message || 'No se pudo guardar al alumno', 'error');
+      notify(Object.values(err.response?.data?.data || {})[0] || err.response?.data?.message || tx('No se pudo guardar al alumno'), 'error');
     }
   }
 
   async function handleDeactivate(a) {
-    const ok = await confirmDialog(`Dar de baja a ${a.nombre}?`, { danger: true });
+    const ok = await confirmDialog(tx('¿Dar de baja a {0}?', a.nombre), { danger: true });
     if (!ok) return;
     await alumnosApi.deactivateAlumno(a.id);
-    notify('Alumno dado de baja', 'success');
+    notify(tx('Alumno dado de baja'), 'success');
     load();
   }
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold text-gray-800">{esInstructor ? 'Alumnos de mis clases' : 'Alumnos'}</h1>
+        <h1 className="text-xl font-bold text-gray-800">{esInstructor ? tx('Alumnos de mis clases') : tx('Alumnos')}</h1>
         {puedeCrear && (
           <button className="btn-primary" onClick={openCreate}>
-            + Nuevo alumno
+            + {tx('Nuevo alumno')}
           </button>
         )}
       </div>
       {esInstructor && (
         <p className="text-sm text-gray-500 -mt-4 mb-4">
-          Solo ves a los alumnos registrados a tus clases. Para cualquier cambio, pide ayuda en recepción.
+          {tx('Solo ves a los alumnos registrados a tus clases. Para cualquier cambio, pide ayuda en recepción.')}
         </p>
       )}
 
-      <input className="input max-w-xs mb-4" placeholder="Buscar por nombre o escanea su QR..." value={q}
+      <input className="input max-w-xs mb-4" placeholder={tx('Buscar por nombre o escanea su QR...')} value={q}
         onChange={(e) => { setPage(0); setQ(e.target.value); }} onKeyDown={handleBuscarKeyDown} />
 
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-gray-500 border-b border-gray-100">
-              <th className="py-2">Nombre</th>
-              <th>Disciplinas</th>
-              <th>Estado</th>
-              <th>Ingreso</th>
-              {decideCredito && <th>Crédito</th>}
+              <th className="py-2">{tx('Nombre')}</th>
+              <th>{tx('Disciplinas')}</th>
+              <th>{tx('Estado')}</th>
+              <th>{tx('Ingreso')}</th>
+              {decideCredito && <th>{tx('Crédito')}</th>}
               <th></th>
             </tr>
           </thead>
@@ -241,20 +243,20 @@ export default function Alumnos() {
                 <td className="text-gray-500">{a.fechaIngreso}</td>
                 {decideCredito && (
                   <td>
-                    <button type="button" role="switch" aria-checked={a.creditoAutorizado} aria-label={`Crédito de ${a.nombre}`}
+                    <button type="button" role="switch" aria-checked={a.creditoAutorizado} aria-label={tx('Crédito de {0}', a.nombre)}
                       onClick={() => handleCredito(a)} className="inline-flex items-center gap-2">
                       <span className={'w-9 h-5 rounded-full p-0.5 transition-colors ' + (a.creditoAutorizado ? 'bg-emerald-500' : 'bg-gray-300')}>
                         <span className={'block w-4 h-4 rounded-full bg-white transition-transform ' + (a.creditoAutorizado ? 'translate-x-4' : '')} />
                       </span>
-                      <span className={'text-xs ' + (a.creditoAutorizado ? 'text-emerald-700 font-semibold' : 'text-gray-500')}>{a.creditoAutorizado ? 'Sí' : 'No'}</span>
+                      <span className={'text-xs ' + (a.creditoAutorizado ? 'text-emerald-700 font-semibold' : 'text-gray-500')}>{a.creditoAutorizado ? tx('Sí') : tx('No')}</span>
                     </button>
                   </td>
                 )}
                 <td className="text-right">
                   <div className="inline-flex gap-1.5 justify-end">
-                    {puedeEditar && <IconButton icon={PencilIcon} label="Editar" variant="primary" onClick={() => openEdit(a)} />}
+                    {puedeEditar && <IconButton icon={PencilIcon} label={tx('Editar')} variant="primary" onClick={() => openEdit(a)} />}
                     {puedeDarBaja && a.estado === 'ACTIVO' && (
-                      <IconButton icon={ArchiveIcon} label="Dar de baja" variant="danger" onClick={() => handleDeactivate(a)} />
+                      <IconButton icon={ArchiveIcon} label={tx('Dar de baja')} variant="danger" onClick={() => handleDeactivate(a)} />
                     )}
                   </div>
                 </td>
@@ -263,17 +265,20 @@ export default function Alumnos() {
             {pageData.content.length === 0 && (
               <tr>
                 <td colSpan={decideCredito ? 6 : 5} className="py-6 text-center text-gray-400">
-                  Sin resultados
+                  {tx('Sin resultados')}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
-        <Pagination page={page} totalPages={pageData.totalPages} onChange={setPage} />
+        <Pagination
+          page={page} totalPages={pageData.totalPages} onChange={setPage}
+          size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={pageData.totalElements}
+        />
       </div>
 
       {modal && (
-        <Modal title={modal.editing ? 'Editar alumno' : 'Nuevo alumno'} onClose={() => setModal(null)} wide>
+        <Modal title={modal.editing ? tx('Editar alumno') : tx('Nuevo alumno')} onClose={() => setModal(null)} wide>
           <form onSubmit={handleSubmit} className="space-y-3">
             {modal.editing && (
               <div className="flex items-center gap-3">
@@ -283,51 +288,51 @@ export default function Alumnos() {
                   <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 text-xl">🧑</div>
                 )}
                 <label className="btn-secondary text-xs cursor-pointer">
-                  {subiendoFoto ? 'Subiendo...' : 'Cambiar foto'}
+                  {subiendoFoto ? tx('Subiendo...') : tx('Cambiar foto')}
                   <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleSubirFoto} disabled={subiendoFoto} />
                 </label>
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre completo</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Nombre completo')}</label>
                 <input maxLength={150} className="input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
                 {errors.nombre && <p className="text-xs text-red-600 mt-1">{errors.nombre}</p>}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de nacimiento</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Fecha de nacimiento')}</label>
                 <input type="date" className="input" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value, ...(e.target.value ? { menorDeEdad: esMenor(e.target.value), ...(esMenor(e.target.value) ? {} : { tutorNombre: '', telefonoCompartido: false }) } : {}) })} />
               </div>
             </div>
             <CamposTelefonoAlumno valor={form} errors={errors} onChange={(c) => setForm((f) => ({ ...f, ...c }))} />
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Correo</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Correo')}</label>
                 <input maxLength={150} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Contacto de emergencia</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Contacto de emergencia')}</label>
                 <input maxLength={150} className="input" value={form.contactoEmergenciaNombre} onChange={(e) => setForm({ ...form, contactoEmergenciaNombre: e.target.value })} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Telefono de emergencia</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Teléfono de emergencia')}</label>
                 <PhoneInput value={form.contactoEmergenciaTelefono} onChange={(v) => setForm({ ...form, contactoEmergenciaTelefono: v })} />
               </div>
             </div>
             {modal.editing && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Estado')}</label>
                 <select className="input" value={form.estado} onChange={(e) => setForm({ ...form, estado: e.target.value })}>
-                  <option value="ACTIVO">Activo</option>
-                  <option value="INACTIVO">Inactivo</option>
-                  <option value="SUSPENDIDO">Suspendido</option>
+                  <option value="ACTIVO">{tx('Activo')}</option>
+                  <option value="INACTIVO">{tx('Inactivo')}</option>
+                  <option value="SUSPENDIDO">{tx('Suspendido')}</option>
                 </select>
               </div>
             )}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Disciplinas</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">{tx('Disciplinas')}</label>
               <div className="flex flex-wrap gap-2">
                 {disciplinas.map((d) => (
                   <button
@@ -345,24 +350,24 @@ export default function Alumnos() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Observaciones</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Observaciones')}</label>
               <textarea maxLength={1000} className="input" rows={2} value={form.observaciones} onChange={(e) => setForm({ ...form, observaciones: e.target.value })} />
             </div>
-            <button className="btn-primary w-full mt-2">{modal.editing ? 'Guardar cambios' : 'Registrar alumno'}</button>
+            <button className="btn-primary w-full mt-2">{modal.editing ? tx('Guardar cambios') : tx('Registrar alumno')}</button>
           </form>
         </Modal>
       )}
 
       {modalQrNuevo && (
-        <Modal title="Alumno registrado" onClose={() => setModalQrNuevo(null)}>
+        <Modal title={tx('Alumno registrado')} onClose={() => setModalQrNuevo(null)}>
           <div className="text-center space-y-3">
             <p className="text-sm text-gray-600">
-              El QR de <strong>{modalQrNuevo.nombre}</strong> ya esta listo para usarse en Asistencia, punto de venta y demas busquedas.
+              {tx('El QR de')} <strong>{modalQrNuevo.nombre}</strong> {tx('ya está listo para usarse en Asistencia, punto de venta y demás búsquedas.')}
             </p>
-            <img src={modalQrNuevo.qrImagen} alt="QR del alumno" className="w-48 h-48 mx-auto border border-gray-200 rounded-lg" />
+            <img src={modalQrNuevo.qrImagen} alt={tx('QR del alumno')} className="w-48 h-48 mx-auto border border-gray-200 rounded-lg" />
             <div className="flex gap-2">
-              <button type="button" className="btn-secondary flex-1" onClick={handleImprimirQrNuevo}>🖨️ Imprimir ahora</button>
-              <button type="button" className="btn-primary flex-1" onClick={() => setModalQrNuevo(null)}>Listo</button>
+              <button type="button" className="btn-secondary flex-1" onClick={handleImprimirQrNuevo}>🖨️ {tx('Imprimir ahora')}</button>
+              <button type="button" className="btn-primary flex-1" onClick={() => setModalQrNuevo(null)}>{tx('Listo')}</button>
             </div>
           </div>
         </Modal>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
+import { tx } from '../i18n';
 
 const REGION_ID = 'camara-scanner-region';
 // El mismo codigo sigue frente a la camara varios cuadros seguidos: se ignora durante
@@ -30,7 +31,7 @@ export default function CamaraScanner({ titulo = 'Escanear con cámara', onCodig
 
   useEffect(() => {
     if (!window.isSecureContext) {
-      setError('El navegador solo permite usar la cámara en una conexión segura (https). Abre el sistema con https para escanear.');
+      setError(tx('El navegador solo permite usar la cámara en una conexión segura (https). Abre el sistema con https para escanear.'));
       setIniciando(false);
       return undefined;
     }
@@ -76,10 +77,10 @@ export default function CamaraScanner({ titulo = 'Escanear con cámara', onCodig
         if (cancelado) return;
         const msg = String(e?.message || e);
         setError(/NotAllowed|Permission/i.test(msg)
-          ? 'No se dio permiso para usar la cámara. Actívalo en la configuración del navegador y vuelve a intentar.'
+          ? tx('No se dio permiso para usar la cámara. Actívalo en la configuración del navegador y vuelve a intentar.')
           : /NotFound|no camera|Requested device not found/i.test(msg)
-            ? 'No se encontró una cámara en este dispositivo.'
-            : `No se pudo abrir la cámara: ${msg}`);
+            ? tx('No se encontró una cámara en este dispositivo.')
+            : tx('No se pudo abrir la cámara: {0}', msg));
       } finally {
         if (!cancelado) setIniciando(false);
       }
@@ -101,24 +102,24 @@ export default function CamaraScanner({ titulo = 'Escanear con cámara', onCodig
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-xl w-full max-w-md overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-          <h3 className="font-semibold text-gray-800">📷 {titulo}</h3>
-          <button type="button" className="text-gray-400 hover:text-gray-700 text-xl leading-none" onClick={onClose} aria-label="Cerrar">×</button>
+          <h3 className="font-semibold text-gray-800">📷 {tx(titulo)}</h3>
+          <button type="button" className="text-gray-400 hover:text-gray-700 text-xl leading-none" onClick={onClose} aria-label={tx('Cerrar')}>×</button>
         </div>
         <div className="bg-black">
           <div id={REGION_ID} className="w-full" />
         </div>
         <div className="px-4 py-3 space-y-2 text-sm">
-          {iniciando && <p className="text-gray-500">Abriendo cámara...</p>}
+          {iniciando && <p className="text-gray-500">{tx('Abriendo cámara...')}</p>}
           {error && <p className="text-red-600">{error}</p>}
           {!error && !iniciando && !resultado && (
-            <p className="text-gray-500">Apunta al código QR del alumno. La cámara sigue abierta para escanear al siguiente.</p>
+            <p className="text-gray-500">{tx('Apunta al código QR del alumno. La cámara sigue abierta para escanear al siguiente.')}</p>
           )}
           {resultado && (
             <p className={'rounded-lg px-3 py-2 ' + (resultado.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
               {resultado.ok ? '✓ ' : '✕ '}{resultado.mensaje}
             </p>
           )}
-          <button type="button" className="btn-secondary w-full" onClick={onClose}>Terminar</button>
+          <button type="button" className="btn-secondary w-full" onClick={onClose}>{tx('Terminar')}</button>
         </div>
       </div>
     </div>

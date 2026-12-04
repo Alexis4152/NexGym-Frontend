@@ -21,6 +21,7 @@ const rangoDe = (nivel) => NIVEL_ORDEN[nivel] ?? 3;
 export default function Usuarios() {
   const [pageData, setPageData] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
   const [roles, setRoles] = useState([]);
   const [sucursales, setSucursales] = useState([]);
   const [modal, setModal] = useState(null);
@@ -47,10 +48,10 @@ export default function Usuarios() {
 
   useEffect(() => {
     load();
-  }, [page]);
+  }, [page, size]);
 
   function load() {
-    usuariosApi.listUsuarios(page, 20).then(({ data }) => setPageData(data.data));
+    usuariosApi.listUsuarios(page, size).then(({ data }) => setPageData(data.data));
   }
 
   function openCreate() {
@@ -264,7 +265,10 @@ export default function Usuarios() {
             {pageData.content.length === 0 && <tr><td colSpan={sucursales.length > 1 ? 5 : 4} className="py-6 text-center text-gray-400">Sin usuarios</td></tr>}
           </tbody>
         </table>
-        <Pagination page={page} totalPages={pageData.totalPages} onChange={setPage} />
+        <Pagination
+          page={page} totalPages={pageData.totalPages} onChange={setPage}
+          size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={pageData.totalElements}
+        />
       </div>
 
       {modal && (

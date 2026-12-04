@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as membresiasApi from '../api/membresias';
 import * as sucursalesApi from '../api/sucursales';
 import { fechaLocalISO } from '../utils/fechas.js';
+import { tx } from '../i18n';
 
 // Inicio de vigencia de una membresia dada de alta en mostrador. Por defecto es AUTOMATICO
 // segun la regla del backend (InicioMembresiaService): si hoy todavia queda una clase de su
@@ -52,23 +53,23 @@ export default function InicioMembresiaSelector({ planId, alumno, disciplinaIds,
     <div className="space-y-2">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Inicio de la membresía</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Inicio de la membresía')}</label>
           <select className="input" value={value.modo} onChange={(e) => onChange({ ...value, modo: e.target.value })}>
-            <option value="auto">Automático (según clases de hoy)</option>
-            <option value="fecha">Fecha futura específica</option>
+            <option value="auto">{tx('Automático (según clases de hoy)')}</option>
+            <option value="fecha">{tx('Fecha futura específica')}</option>
           </select>
         </div>
         {value.modo === 'fecha' ? (
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de inicio</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Fecha de inicio')}</label>
             <input className="input" type="date" min={manana} value={value.fecha || manana}
               onChange={(e) => onChange({ ...value, fecha: e.target.value })} />
           </div>
         ) : sucursales.length > 1 && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Sucursal de preferencia</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Sucursal de preferencia')}</label>
             <select className="input" value={value.sucursalId || ''} onChange={(e) => onChange({ ...value, sucursalId: e.target.value ? Number(e.target.value) : '' })}>
-              <option value="">Cualquier sucursal</option>
+              <option value="">{tx('Cualquier sucursal')}</option>
               {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
             </select>
           </div>
@@ -77,9 +78,9 @@ export default function InicioMembresiaSelector({ planId, alumno, disciplinaIds,
 
       {value.modo === 'auto' && planId && (
         cargando ? (
-          <p className="text-xs text-gray-400">Revisando clases disponibles hoy...</p>
+          <p className="text-xs text-gray-400">{tx('Revisando clases disponibles hoy...')}</p>
         ) : error ? (
-          <p className="text-xs text-amber-700">No se pudieron revisar las clases de hoy; la regla se aplicará igual al guardar.</p>
+          <p className="text-xs text-amber-700">{tx('No se pudieron revisar las clases de hoy; la regla se aplicará igual al guardar.')}</p>
         ) : previo && (
           <div className={'text-sm rounded-lg px-3 py-2 border ' + (previo.hayClaseHoy
             ? 'bg-emerald-50 border-emerald-200 text-emerald-800'

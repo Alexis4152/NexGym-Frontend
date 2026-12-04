@@ -13,6 +13,7 @@ import { BotonesMetodo, EfectivoRecibido, useMetodosPago } from '../components/C
 import PanelCreditoPos, { errorCredito } from '../components/PanelCreditoPos.jsx';
 import { printVentaTicket } from '../utils/printer';
 import { confirmarAccion } from '../utils/confirmaciones.js';
+import { LOCALE, tx } from '../i18n';
 
 // Cada cuanto se revisa si llegaron apartados nuevos de la tienda en linea mientras esta
 // pantalla esta abierta (aviso propio de este modulo, aparte de la campana global).
@@ -28,10 +29,10 @@ const ESTADO_COLOR = {
 };
 
 const TIPOS_TICKET = [
-  { value: 'NINGUNO', label: 'Sin ticket' },
-  { value: 'FISICO', label: '🖨️ Fisico' },
-  { value: 'DIGITAL', label: '📧 Digital' },
-  { value: 'AMBOS', label: '🖨️📧 Ambos' },
+  { value: 'NINGUNO', label: tx('Sin ticket') },
+  { value: 'FISICO', label: '🖨️ ' + tx('Físico') },
+  { value: 'DIGITAL', label: '📧 ' + tx('Digital') },
+  { value: 'AMBOS', label: '🖨️📧 ' + tx('Ambos') },
 ];
 
 const emptyFiltros = { estado: '', desde: '', hasta: '', q: '' };
@@ -47,15 +48,15 @@ function whatsappUrl(telefono, mensaje) {
 /** Datos del cliente con atajos para avisarle (llamar, WhatsApp y correo con el mensaje listo). */
 function ContactoCliente({ apartado, motivo }) {
   const { user } = useAuth();
-  const centro = user?.centroNombre || 'el centro';
+  const centro = user?.centroNombre || tx('el centro');
   const productos = (apartado.items || []).map((i) => `${i.cantidad} x ${i.articuloNombre}`).join(', ');
-  const mensaje = `Hola ${apartado.clienteNombre}, te escribimos de ${centro} sobre tu apartado #${apartado.id}`
+  const mensaje = tx('Hola {0}, te escribimos de {1} sobre tu apartado #{2}', apartado.clienteNombre, centro, apartado.id)
     + (productos ? ` (${productos})` : '') + '. '
     + (motivo?.trim() ? `${motivo.trim()}. ` : '')
-    + 'Lamentamos el inconveniente; si quieres, te ayudamos a elegir otra opción.';
+    + tx('Lamentamos el inconveniente; si quieres, te ayudamos a elegir otra opción.');
   const wa = whatsappUrl(apartado.clienteTelefono, mensaje);
   const mail = apartado.clienteEmail
-    ? `mailto:${apartado.clienteEmail}?subject=${encodeURIComponent(`Tu apartado #${apartado.id} - ${centro}`)}&body=${encodeURIComponent(mensaje)}`
+    ? `mailto:${apartado.clienteEmail}?subject=${encodeURIComponent(tx('Tu apartado #{0} - {1}', apartado.id, centro))}&body=${encodeURIComponent(mensaje)}`
     : null;
 
   async function copiar() {
@@ -66,17 +67,17 @@ function ContactoCliente({ apartado, motivo }) {
 
   return (
     <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm space-y-1">
-      <p className="text-xs font-medium text-gray-500">Cliente</p>
+      <p className="text-xs font-medium text-gray-500">{tx('Cliente')}</p>
       <p className="font-semibold text-gray-800">{apartado.clienteNombre}</p>
-      <p className="text-gray-700">📞 {apartado.clienteTelefono || 'Sin teléfono'}</p>
-      <p className="text-gray-700 break-all">✉️ {apartado.clienteEmail || 'Sin correo'}</p>
+      <p className="text-gray-700">📞 {apartado.clienteTelefono || tx('Sin teléfono')}</p>
+      <p className="text-gray-700 break-all">✉️ {apartado.clienteEmail || tx('Sin correo')}</p>
       <div className="flex flex-wrap gap-2 pt-1">
         {apartado.clienteTelefono && (
-          <a href={`tel:${apartado.clienteTelefono}`} className="btn-secondary text-xs py-1">Llamar</a>
+          <a href={`tel:${apartado.clienteTelefono}`} className="btn-secondary text-xs py-1">{tx('Llamar')}</a>
         )}
         {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs py-1">WhatsApp</a>}
-        {mail && <a href={mail} className="btn-secondary text-xs py-1">Enviar correo</a>}
-        <button type="button" className="btn-secondary text-xs py-1" onClick={copiar}>Copiar datos</button>
+        {mail && <a href={mail} className="btn-secondary text-xs py-1">{tx('Enviar correo')}</a>}
+        <button type="button" className="btn-secondary text-xs py-1" onClick={copiar}>{tx('Copiar datos')}</button>
       </div>
     </div>
   );
@@ -179,7 +180,7 @@ export default function Apartados() {
     const detalle = data.data;
     const sinStock = detalle.items.find((i) => i.disponible != null && i.disponible < i.cantidad);
     if (sinStock) {
-      const ok = await confirmDialog(`"${sinStock.articuloNombre}" ya no tiene suficiente stock disponible. ¿Confirmar de todas formas?`, { danger: true });
+      const ok = await confirmDialog(tx('"{0}" ya no tiene suficiente stock disponible. ¿Confirmar de todas formas?', sinStock.articuloNombre), { danger: true });
       if (!ok) return;
     }
     try {
@@ -187,11 +188,11 @@ export default function Apartados() {
         horasVigencia: Number(horasVigencia),
         descuentos: Object.entries(descuentos).map(([articuloId, descuento]) => ({ articuloId: Number(articuloId), descuento: Number(descuento) })),
       });
-      notify('Apartado confirmado', 'success');
+      notify(tx('Apartado confirmado'), 'success');
       setModalConfirmar(null);
       despuesDeCambio();
     } catch (err) {
-      const mensaje = err.response?.data?.message || 'No se pudo confirmar';
+      const mensaje = err.response?.data?.message || tx('No se pudo confirmar');
       notify(mensaje, 'error');
       // Sin stock para confirmarlo (otra solicitud se confirmo primero o se vendio en tienda):
       // se abre de una vez la cancelacion con los datos del cliente para avisarle.
@@ -212,7 +213,7 @@ export default function Apartados() {
       const sinStock = detalle.items.filter((i) => i.disponible != null && i.disponible < i.cantidad);
       setModalCancelar({ ...detalle, sinStock });
       setMotivo(sinStock.length > 0
-        ? `Ya no hay stock disponible de: ${sinStock.map((i) => i.articuloNombre).join(', ')}`
+        ? tx('Ya no hay stock disponible de: {0}', sinStock.map((i) => i.articuloNombre).join(', '))
         : '');
     } catch {
       setModalCancelar({ ...a, items: [], sinStock: [] });
@@ -227,28 +228,28 @@ export default function Apartados() {
   async function handleCancelar(e) {
     e.preventDefault();
     if (!(await confirmarAccion(confirmDialog,
-      `¿Cancelar el apartado #${modalCancelar.id} de ${modalCancelar.clienteNombre || 'este cliente'}? El stock regresará al inventario.`,
-      { title: 'Confirmar cancelación', confirmLabel: 'Sí, cancelar', danger: true }))) return;
+      tx('¿Cancelar el apartado #{0} de {1}? El stock regresará al inventario.', modalCancelar.id, modalCancelar.clienteNombre || tx('este cliente')),
+      { title: tx('Confirmar cancelación'), confirmLabel: tx('Sí, cancelar'), danger: true }))) return;
     try {
       await apartadosApi.cancelarApartado(modalCancelar.id, { motivo: motivo || null });
-      notify('Apartado cancelado', 'success');
+      notify(tx('Apartado cancelado'), 'success');
       setModalCancelar(null);
       setMotivo('');
       despuesDeCambio();
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo cancelar', 'error');
+      notify(err.response?.data?.message || tx('No se pudo cancelar'), 'error');
     }
   }
 
   async function quitarItem(apartadoId, itemId) {
-    const ok = await confirmDialog('Quitar este articulo del apartado?');
+    const ok = await confirmDialog(tx('¿Quitar este artículo del apartado?'));
     if (!ok) return;
     try {
       const { data } = await apartadosApi.quitarItemApartado(apartadoId, itemId);
       setModalDetalle(data.data);
       despuesDeCambio();
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo quitar', 'error');
+      notify(err.response?.data?.message || tx('No se pudo quitar'), 'error');
     }
   }
 
@@ -268,32 +269,32 @@ export default function Apartados() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold text-gray-800 mb-4">Apartados</h1>
+      <h1 className="text-xl font-bold text-gray-800 mb-4">{tx('Apartados')}</h1>
 
       {totalNuevos > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 bg-brand-50 border border-brand-200 text-brand-800 text-sm rounded-lg px-4 py-3 mb-4 animate-pulse">
           <span>
-            🔔 <strong>¡Se {totalNuevos === 1 ? 'recibió un nuevo apartado' : `recibieron ${totalNuevos} nuevos apartados`}</strong> desde la tienda en línea
-            {nuevos.productos > 0 && nuevos.planes > 0 && ` (${nuevos.productos} de productos y ${nuevos.planes} de membresía)`}.
+            🔔 <strong>{totalNuevos === 1 ? tx('¡Se recibió un nuevo apartado') : tx('¡Se recibieron {0} nuevos apartados', totalNuevos)}</strong> {tx('desde la tienda en línea')}
+            {nuevos.productos > 0 && nuevos.planes > 0 && ' ' + tx('({0} de productos y {1} de membresía)', nuevos.productos, nuevos.planes)}.
           </span>
           <span className="flex gap-2">
-            <button type="button" className="btn-primary text-xs py-1" onClick={verNuevos}>Ver</button>
-            <button type="button" className="btn-secondary text-xs py-1" onClick={() => setNuevos({ productos: 0, planes: 0 })}>Ocultar</button>
+            <button type="button" className="btn-primary text-xs py-1" onClick={verNuevos}>{tx('Ver')}</button>
+            <button type="button" className="btn-secondary text-xs py-1" onClick={() => setNuevos({ productos: 0, planes: 0 })}>{tx('Ocultar')}</button>
           </span>
         </div>
       ) : totalPendientes > 0 && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-2 mb-4">
-          ⏳ Tienes {totalPendientes} apartado{totalPendientes === 1 ? '' : 's'} pendiente{totalPendientes === 1 ? '' : 's'} de revisar
-          {pendientes.productos > 0 && pendientes.planes > 0 && ` (${pendientes.productos} de productos y ${pendientes.planes} de membresía)`}.
+          ⏳ {totalPendientes === 1 ? tx('Tienes 1 apartado pendiente de revisar') : tx('Tienes {0} apartados pendientes de revisar', totalPendientes)}
+          {pendientes.productos > 0 && pendientes.planes > 0 && ' ' + tx('({0} de productos y {1} de membresía)', pendientes.productos, pendientes.planes)}.
         </div>
       )}
 
       <div className="flex gap-6 border-b border-gray-200 mb-4 text-sm">
         <button type="button" className={'pb-2 ' + (tab === 'productos' ? 'border-b-2 border-brand-600 text-brand-700 font-medium' : 'text-gray-500')} onClick={() => setTab('productos')}>
-          🛍️ Productos{badge(pendientes.productos)}
+          🛍️ {tx('Productos')}{badge(pendientes.productos)}
         </button>
         <button type="button" className={'pb-2 ' + (tab === 'planes' ? 'border-b-2 border-brand-600 text-brand-700 font-medium' : 'text-gray-500')} onClick={() => setTab('planes')}>
-          📋 Planes{badge(pendientes.planes)}
+          📋 {tx('Planes')}{badge(pendientes.planes)}
         </button>
       </div>
 
@@ -301,27 +302,27 @@ export default function Apartados() {
       <>
       <div className="flex flex-wrap gap-3 items-end mb-4">
         <div>
-          <label className="text-xs font-medium text-gray-600 block mb-1">Estado</label>
+          <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Estado')}</label>
           <select className="input" value={filtros.estado} onChange={(e) => actualizarFiltro('estado', e.target.value)}>
-            <option value="">Todos</option>
-            {ESTADOS.map((e) => <option key={e} value={e}>{e}</option>)}
+            <option value="">{tx('Todos')}</option>
+            {ESTADOS.map((e) => <option key={e} value={e}>{tx(e)}</option>)}
           </select>
         </div>
         <div>
-          <label className="text-xs font-medium text-gray-600 block mb-1">Desde</label>
+          <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Desde')}</label>
           <input type="date" className="input" value={filtros.desde} onChange={(e) => actualizarFiltro('desde', e.target.value)} />
         </div>
         <div>
-          <label className="text-xs font-medium text-gray-600 block mb-1">Hasta</label>
+          <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Hasta')}</label>
           <input type="date" className="input" value={filtros.hasta} onChange={(e) => actualizarFiltro('hasta', e.target.value)} />
         </div>
         <div className="flex-1 min-w-[220px]">
-          <label className="text-xs font-medium text-gray-600 block mb-1">Cliente o producto</label>
-          <input className="input" placeholder="🔍 Buscar por nombre, telefono o producto..." value={filtros.q} onChange={(e) => actualizarFiltro('q', e.target.value)} />
+          <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Cliente o producto')}</label>
+          <input className="input" placeholder={'🔍 ' + tx('Buscar por nombre, teléfono o producto...')} value={filtros.q} onChange={(e) => actualizarFiltro('q', e.target.value)} />
         </div>
         {hayFiltros && (
           <button type="button" className="btn-secondary text-sm" onClick={() => { setPage(0); setFiltros(emptyFiltros); }}>
-            Limpiar filtros
+            {tx('Limpiar filtros')}
           </button>
         )}
       </div>
@@ -330,11 +331,11 @@ export default function Apartados() {
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-gray-500 border-b border-gray-100">
-              <th className="py-2">Folio</th>
-              <th>Cliente</th>
-              <th>Total</th>
-              <th>Solicitado</th>
-              <th>Estado</th>
+              <th className="py-2">{tx('Folio')}</th>
+              <th>{tx('Cliente')}</th>
+              <th>{tx('Total')}</th>
+              <th>{tx('Solicitado')}</th>
+              <th>{tx('Estado')}</th>
               <th></th>
             </tr>
           </thead>
@@ -344,26 +345,26 @@ export default function Apartados() {
                 <td className="py-2 font-medium text-gray-800">#{a.id}</td>
                 <td className="text-gray-600">{a.clienteNombre}<br /><span className="text-xs text-gray-400">{a.clienteTelefono}</span></td>
                 <td className="text-gray-600">${Number(a.total).toFixed(2)}</td>
-                <td className="text-gray-500">{new Date(a.solicitadoEn).toLocaleString()}</td>
-                <td><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[a.estado]}>{a.estado}</span></td>
+                <td className="text-gray-500">{new Date(a.solicitadoEn).toLocaleString(LOCALE)}</td>
+                <td><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[a.estado]}>{tx(a.estado)}</span></td>
                 <td className="text-right">
                   <div className="inline-flex gap-1.5 justify-end">
-                    <IconButton icon={EyeIcon} label="Ver detalle" variant="primary" onClick={() => verDetalle(a)} />
+                    <IconButton icon={EyeIcon} label={tx('Ver detalle')} variant="primary" onClick={() => verDetalle(a)} />
                     {a.estado === 'PENDIENTE' && (
-                      <IconButton icon={CheckCircleIcon} label="Confirmar" variant="success" onClick={() => abrirConfirmar(a)} />
+                      <IconButton icon={CheckCircleIcon} label={tx('Confirmar')} variant="success" onClick={() => abrirConfirmar(a)} />
                     )}
                     {a.estado === 'ACTIVO' && (
-                      <IconButton icon={CheckIcon} label="Completar" variant="success" onClick={() => abrirCompletar(a)} />
+                      <IconButton icon={CheckIcon} label={tx('Completar')} variant="success" onClick={() => abrirCompletar(a)} />
                     )}
                     {(a.estado === 'PENDIENTE' || a.estado === 'ACTIVO') && (
-                      <IconButton icon={XCircleIcon} label="Cancelar" variant="danger" onClick={() => abrirCancelar(a)} />
+                      <IconButton icon={XCircleIcon} label={tx('Cancelar')} variant="danger" onClick={() => abrirCancelar(a)} />
                     )}
                   </div>
                 </td>
               </tr>
             ))}
             {pageData.content.length === 0 && (
-              <tr><td colSpan={6} className="py-6 text-center text-gray-400">Sin apartados</td></tr>
+              <tr><td colSpan={6} className="py-6 text-center text-gray-400">{tx('Sin apartados')}</td></tr>
             )}
           </tbody>
         </table>
@@ -381,18 +382,18 @@ export default function Apartados() {
       )}
 
       {modalDetalle && (
-        <Modal title={`Apartado #${modalDetalle.id}`} onClose={() => setModalDetalle(null)} wide>
+        <Modal title={tx('Apartado #{0}', modalDetalle.id)} onClose={() => setModalDetalle(null)} wide>
           <div className="text-sm space-y-1 mb-3">
-            <div className="flex justify-between"><span>Cliente</span><span>{modalDetalle.clienteNombre} · {modalDetalle.clienteTelefono}</span></div>
-            {modalDetalle.clienteEmail && <div className="flex justify-between"><span>Correo</span><span>{modalDetalle.clienteEmail}</span></div>}
-            <div className="flex justify-between"><span>Estado</span><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[modalDetalle.estado]}>{modalDetalle.estado}</span></div>
-            {modalDetalle.expiraEn && <div className="flex justify-between"><span>Vence</span><span>{new Date(modalDetalle.expiraEn).toLocaleString()}</span></div>}
+            <div className="flex justify-between"><span>{tx('Cliente')}</span><span>{modalDetalle.clienteNombre} · {modalDetalle.clienteTelefono}</span></div>
+            {modalDetalle.clienteEmail && <div className="flex justify-between"><span>{tx('Correo')}</span><span>{modalDetalle.clienteEmail}</span></div>}
+            <div className="flex justify-between"><span>{tx('Estado')}</span><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[modalDetalle.estado]}>{tx(modalDetalle.estado)}</span></div>
+            {modalDetalle.expiraEn && <div className="flex justify-between"><span>{tx('Vence')}</span><span>{new Date(modalDetalle.expiraEn).toLocaleString(LOCALE)}</span></div>}
             {modalDetalle.notas && <p className="italic text-gray-500">{modalDetalle.notas}</p>}
           </div>
           <table className="w-full text-sm mb-2">
             <thead>
               <tr className="text-left text-gray-500 border-b border-gray-100">
-                <th className="py-1">Articulo</th><th>Cant.</th><th>Descuento</th><th>Subtotal</th>
+                <th className="py-1">{tx('Artículo')}</th><th>{tx('Cant.')}</th><th>{tx('Descuento')}</th><th>{tx('Subtotal')}</th>
                 {modalDetalle.estado === 'PENDIENTE' && <th></th>}
               </tr>
             </thead>
@@ -402,73 +403,73 @@ export default function Apartados() {
                   <td className="py-1">
                     {i.articuloNombre}
                     {i.disponible != null && i.disponible < i.cantidad && (
-                      <span className="text-red-600 text-xs block">Solo {i.disponible} disponibles</span>
+                      <span className="text-red-600 text-xs block">{tx('Solo {0} disponibles', i.disponible)}</span>
                     )}
                   </td>
                   <td>{i.cantidad}</td>
                   <td>${Number(i.descuento).toFixed(2)}</td>
                   <td>${Number(i.subtotal).toFixed(2)}</td>
                   {modalDetalle.estado === 'PENDIENTE' && (
-                    <td><button className="text-red-600 text-xs" onClick={() => quitarItem(modalDetalle.id, i.id)}>Quitar</button></td>
+                    <td><button className="text-red-600 text-xs" onClick={() => quitarItem(modalDetalle.id, i.id)}>{tx('Quitar')}</button></td>
                   )}
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="text-right font-semibold text-gray-800">Total: ${Number(modalDetalle.total).toFixed(2)}</p>
+          <p className="text-right font-semibold text-gray-800">{tx('Total')}: ${Number(modalDetalle.total).toFixed(2)}</p>
         </Modal>
       )}
 
       {modalConfirmar && (
-        <Modal title={`Confirmar apartado #${modalConfirmar.id}`} onClose={() => setModalConfirmar(null)}>
+        <Modal title={tx('Confirmar apartado #{0}', modalConfirmar.id)} onClose={() => setModalConfirmar(null)}>
           <form onSubmit={handleConfirmar} className="space-y-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Horas para recoger</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Horas para recoger')}</label>
               <input max="2147483647" type="number" min="1" className="input" value={horasVigencia} onChange={(e) => setHorasVigencia(e.target.value)} />
             </div>
-            <p className="text-xs text-gray-400">Al confirmar se descuenta el stock y se le avisa al cliente.</p>
-            <button className="btn-primary w-full mt-2">Confirmar apartado</button>
+            <p className="text-xs text-gray-400">{tx('Al confirmar se descuenta el stock y se le avisa al cliente.')}</p>
+            <button className="btn-primary w-full mt-2">{tx('Confirmar apartado')}</button>
           </form>
         </Modal>
       )}
 
       {modalCompletar && (
-        <Modal title={`Completar apartado #${modalCompletar.id}`} onClose={() => setModalCompletar(null)}>
+        <Modal title={tx('Completar apartado #{0}', modalCompletar.id)} onClose={() => setModalCompletar(null)}>
           <CompletarApartadoForm apartado={modalCompletar} onCompletado={() => { setModalCompletar(null); despuesDeCambio(); }} />
         </Modal>
       )}
 
       {modalCancelar && (
-        <Modal title={`Cancelar apartado #${modalCancelar.id}`} onClose={() => setModalCancelar(null)}>
+        <Modal title={tx('Cancelar apartado #{0}', modalCancelar.id)} onClose={() => setModalCancelar(null)}>
           <form onSubmit={handleCancelar} className="space-y-3">
             {modalCancelar.sinStock?.length > 0 && (
               <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-3 py-2">
-                ⚠️ Ya no hay stock suficiente para este apartado. Avísale al cliente antes o después de cancelarlo.
+                ⚠️ {tx('Ya no hay stock suficiente para este apartado. Avísale al cliente antes o después de cancelarlo.')}
               </div>
             )}
             <ContactoCliente apartado={modalCancelar} motivo={motivo} />
             {modalCancelar.items?.length > 0 && (
               <div className="text-sm">
-                <p className="text-xs font-medium text-gray-600 mb-1">Productos del apartado</p>
+                <p className="text-xs font-medium text-gray-600 mb-1">{tx('Productos del apartado')}</p>
                 {modalCancelar.items.map((i) => {
                   const falta = i.disponible != null && i.disponible < i.cantidad;
                   return (
                     <div key={i.id} className={'flex justify-between gap-2 py-0.5 ' + (falta ? 'text-red-600' : 'text-gray-700')}>
                       <span>{i.cantidad} x {i.articuloNombre}</span>
-                      {falta && <span className="text-xs whitespace-nowrap">solo {Math.max(0, i.disponible)} disponibles</span>}
+                      {falta && <span className="text-xs whitespace-nowrap">{tx('solo {0} disponibles', Math.max(0, i.disponible))}</span>}
                     </div>
                   );
                 })}
               </div>
             )}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Motivo (opcional)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Motivo (opcional)')}</label>
               <textarea maxLength={500} className="input" rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
               {modalCancelar.clienteEmail && (
-                <p className="text-xs text-gray-400 mt-1">Al cancelar, el sistema también le manda un correo con este motivo.</p>
+                <p className="text-xs text-gray-400 mt-1">{tx('Al cancelar, el sistema también le manda un correo con este motivo.')}</p>
               )}
             </div>
-            <button className="btn-danger w-full mt-2">Cancelar apartado</button>
+            <button className="btn-danger w-full mt-2">{tx('Cancelar apartado')}</button>
           </form>
         </Modal>
       )}
@@ -497,13 +498,16 @@ function CompletarApartadoForm({ apartado, onCompletado }) {
 
   async function enviar(e) {
     e.preventDefault();
-    if (!puedeCobrar) { notify('Debes abrir un corte de caja antes de cobrar', 'error'); return; }
-    if (faltaEfectivo) { notify('Captura con cuánto paga en efectivo', 'error'); return; }
+    if (!puedeCobrar) { notify(tx('Debes abrir un corte de caja antes de cobrar'), 'error'); return; }
+    if (faltaEfectivo) { notify(tx('Captura con cuánto paga en efectivo'), 'error'); return; }
     const error = aCredito ? errorCredito(credito, total, !!corte) : null;
     if (error) { notify(error, 'error'); return; }
     if (!(await confirmarAccion(confirmDialog,
-      `¿Completar el apartado #${apartado.id} de ${apartado.clienteNombre || 'este cliente'}${aCredito ? ` a crédito de ${credito.cuenta.nombre}` : ''}? Se registrará la venta y se entregará el producto.`,
-      { title: 'Confirmar entrega', confirmLabel: 'Sí, completar' }))) return;
+      (aCredito
+        ? tx('¿Completar el apartado #{0} de {1} a crédito de {2}?', apartado.id, apartado.clienteNombre || tx('este cliente'), credito.cuenta.nombre)
+        : tx('¿Completar el apartado #{0} de {1}?', apartado.id, apartado.clienteNombre || tx('este cliente')))
+        + ' ' + tx('Se registrará la venta y se entregará el producto.'),
+      { title: tx('Confirmar entrega'), confirmLabel: tx('Sí, completar') }))) return;
     setEnviando(true);
     try {
       const { data } = await apartadosApi.completarApartado(apartado.id, {
@@ -517,22 +521,22 @@ function CompletarApartadoForm({ apartado, onCompletado }) {
         creditoAbono: aCredito ? deja : null,
         creditoMetodoAbono: deja > 0 ? credito.metodoAbono : null,
       });
-      notify('Apartado completado', 'success');
+      notify(tx('Apartado completado'), 'success');
       if ((tipoTicket === 'FISICO' || tipoTicket === 'AMBOS') && data.data.ventaId) {
         try { await printVentaTicket(data.data.ventaId); } catch (err) { notify(err.message, 'error'); }
       }
       onCompletado();
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo completar', 'error');
+      notify(err.response?.data?.message || tx('No se pudo completar'), 'error');
       setEnviando(false);
     }
   }
 
   return (
     <form onSubmit={enviar} className="space-y-3">
-      {corte === null && !aCredito && <AvisoSinCorte accion="cobrar este apartado" />}
+      {corte === null && !aCredito && <AvisoSinCorte accion={tx('cobrar este apartado')} />}
       <div className="rounded-xl bg-brand-50 px-4 py-3 flex justify-between items-baseline">
-        <span className="font-bold text-brand-900">Total</span>
+        <span className="font-bold text-brand-900">{tx('Total')}</span>
         <span className="text-3xl font-extrabold text-brand-700">${total.toFixed(2)}</span>
       </div>
       <BotonesMetodo metodos={metodos} value={metodoPago}
@@ -540,13 +544,13 @@ function CompletarApartadoForm({ apartado, onCompletado }) {
       {aCredito && <PanelCreditoPos total={total} valor={credito} onChange={setCredito} corteAbierto={!!corte} />}
       {metodoPago === 'EFECTIVO' && <EfectivoRecibido total={total} value={montoRecibido} onChange={setMontoRecibido} />}
       <div>
-        <label className="block text-xs font-medium text-gray-600 mb-1">Ticket</label>
+        <label className="block text-xs font-medium text-gray-600 mb-1">{tx('Ticket')}</label>
         <select className="input" value={tipoTicket} onChange={(e) => setTipoTicket(e.target.value)}>
           {TIPOS_TICKET.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
       </div>
       <button className="btn-primary w-full mt-2" disabled={enviando || !puedeCobrar || faltaEfectivo || (aCredito && (!credito.cuenta || !!credito.cuenta.bloqueo))}>
-        {enviando ? 'Registrando...' : corte === null && !aCredito ? 'Abre un corte para cobrar' : aCredito ? 'Completar a crédito' : 'Completar y cobrar'}
+        {enviando ? tx('Registrando...') : corte === null && !aCredito ? tx('Abre un corte para cobrar') : aCredito ? tx('Completar a crédito') : tx('Completar y cobrar')}
       </button>
     </form>
   );

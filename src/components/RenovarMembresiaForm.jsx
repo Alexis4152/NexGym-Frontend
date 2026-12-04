@@ -9,6 +9,7 @@ import CamposCobro, { calcularCobro } from './CamposCobro.jsx';
 import CampoDescuentoPlan, { errorDescuentoPlan } from './CampoDescuentoPlan.jsx';
 import PanelCreditoPos, { errorCredito, interesCompra } from './PanelCreditoPos.jsx';
 import MembresiaRegistradaPanel from './MembresiaRegistradaPanel.jsx';
+import { tx } from '../i18n';
 
 const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
 
@@ -52,18 +53,18 @@ export default function RenovarMembresiaForm({ membresia, onSuccess, onCancel })
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!puedeCobrar) { notify('Debes abrir un corte de caja antes de renovar', 'error'); return; }
-    if (!plan) { notify('Selecciona un plan', 'error'); return; }
+    if (!puedeCobrar) { notify(tx('Debes abrir un corte de caja antes de renovar'), 'error'); return; }
+    if (!plan) { notify(tx('Selecciona un plan'), 'error'); return; }
     const error = aCredito ? errorCredito(credito, total, !!corte) : cobro.error;
     if (error) { notify(error, 'error'); return; }
     const ok = await confirmDialog(aCredito
-      ? `¿Renovar a crédito la membresía de ${membresia.alumnoNombre} con el plan "${plan.nombre}" por $${total.toFixed(2)}?` +
-        (deja > 0 ? ` Deja $${deja.toFixed(2)}.` : '') +
-        ` Quedará debiendo $${(Number(credito.cuenta.saldo) + total + interesCompra(credito.cuenta, total, deja) - deja).toFixed(2)}.`
+      ? tx('¿Renovar a crédito la membresía de {0} con el plan "{1}" por ${2}?', membresia.alumnoNombre, plan.nombre, total.toFixed(2)) +
+        (deja > 0 ? ' ' + tx('Deja ${0}.', deja.toFixed(2)) : '') +
+        ' ' + tx('Quedará debiendo ${0}.', (Number(credito.cuenta.saldo) + total + interesCompra(credito.cuenta, total, deja) - deja).toFixed(2))
       :
-      `¿Renovar la membresía de ${membresia.alumnoNombre} con el plan "${plan.nombre}" por $${total.toFixed(2)}?` +
-      (cobro.aplicado > 0 ? ` Se cobran $${cobro.aplicado.toFixed(2)} ahora.` : ' No se cobra nada ahora.') +
-      (cobro.cambio > 0 ? ` Cambio a entregar: $${cobro.cambio.toFixed(2)}.` : ''),
+      tx('¿Renovar la membresía de {0} con el plan "{1}" por ${2}?', membresia.alumnoNombre, plan.nombre, total.toFixed(2)) +
+      ' ' + (cobro.aplicado > 0 ? tx('Se cobran ${0} ahora.', cobro.aplicado.toFixed(2)) : tx('No se cobra nada ahora.')) +
+      (cobro.cambio > 0 ? ' ' + tx('Cambio a entregar: ${0}.', cobro.cambio.toFixed(2)) : ''),
     );
     if (!ok) return;
     setEnviando(true);
@@ -90,7 +91,7 @@ export default function RenovarMembresiaForm({ membresia, onSuccess, onCancel })
     } catch (err) {
       const datos = err.response?.data?.data;
       const primerError = datos && typeof datos === 'object' && !Array.isArray(datos) ? Object.values(datos)[0] : null;
-      notify(primerError || err.response?.data?.message || 'No se pudo renovar la membresía', 'error');
+      notify(primerError || err.response?.data?.message || tx('No se pudo renovar la membresía'), 'error');
     } finally {
       setEnviando(false);
     }
@@ -105,27 +106,27 @@ export default function RenovarMembresiaForm({ membresia, onSuccess, onCancel })
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      {corte === null && !aCredito && <AvisoSinCorte accion="renovar una membresía" />}
+      {corte === null && !aCredito && <AvisoSinCorte accion={tx('renovar una membresía')} />}
       <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm">
         <p className="font-medium text-gray-800">{membresia.alumnoNombre}</p>
-        <p className="text-xs text-gray-500">{membresia.planNombre} · {membresia.fechaInicio} — {membresia.fechaFin || 'sin fecha'}</p>
+        <p className="text-xs text-gray-500">{membresia.planNombre} · {membresia.fechaInicio} — {membresia.fechaFin || tx('sin fecha')}</p>
       </div>
       {membresia.renovada && (
         <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-          ⚠️ Esta membresía ya se renovó. Revisa el historial antes de cobrar otra vez.
+          ⚠️ {tx('Esta membresía ya se renovó. Revisa el historial antes de cobrar otra vez.')}
         </p>
       )}
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Plan</label>
+        <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Plan')}</label>
         <select className="input" value={plan ? planId : ''} onChange={(e) => { setPlanId(e.target.value); setDisciplinaIds([]); setDescuento('0'); }}>
-          <option value="" disabled>Selecciona...</option>
+          <option value="" disabled>{tx('Selecciona...')}</option>
           {planes.map((p) => <option key={p.id} value={p.id}>{p.nombre} — ${Number(p.precio).toFixed(2)}</option>)}
         </select>
         {plan && <p className="text-xs text-gray-500 mt-1">{describirPlan(plan)}</p>}
       </div>
       {plan && !plan.accesoCompleto && plan.disciplinaIds?.length > 0 && (
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Disciplinas (máx. {maxDisciplinas})</label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">{tx('Disciplinas (máx. {0})', maxDisciplinas)}</label>
           <div className="flex flex-wrap gap-2">
             {disciplinas.filter((d) => plan.disciplinaIds.includes(d.id)).map((d) => (
               <button type="button" key={d.id} onClick={() => toggleDisciplina(d.id)}
@@ -137,22 +138,22 @@ export default function RenovarMembresiaForm({ membresia, onSuccess, onCancel })
         </div>
       )}
       <CampoDescuentoPlan plan={plan} value={descuento} onChange={setDescuento} />
-      {plan && <p className="text-sm text-gray-600">Total contratado: <strong>${total.toFixed(2)}</strong></p>}
+      {plan && <p className="text-sm text-gray-600">{tx('Total contratado')}: <strong>${total.toFixed(2)}</strong></p>}
       <CamposCobro total={total} {...cobroForm} opcional conCredito
         onChange={(v) => { if (v.metodoPago !== cobroForm.metodoPago) setCredito(CREDITO_VACIO); setCobroForm(v); }}>
         <PanelCreditoPos total={total} valor={credito} onChange={setCredito} corteAbierto={!!corte} deshabilitado={!plan}
           alumnoFijo={{ id: membresia.alumnoId, nombre: membresia.alumnoNombre }} concepto="renovación" />
       </CamposCobro>
       {plan && !plan.permiteAbonos && !aCredito && (
-        <p className="text-xs text-gray-400">Este plan no permite abonos: deja el pago en 0 para cobrar después, o cubre el total.</p>
+        <p className="text-xs text-gray-400">{tx('Este plan no permite abonos: deja el pago en 0 para cobrar después, o cubre el total.')}</p>
       )}
       <p className="text-xs text-gray-400">
-        Si esta membresía aún no vence, la nueva arranca al día siguiente de su vencimiento (no se pierden días); si ya venció o ya no le quedan clases, arranca hoy.
+        {tx('Si esta membresía aún no vence, la nueva arranca al día siguiente de su vencimiento (no se pierden días); si ya venció o ya no le quedan clases, arranca hoy.')}
       </p>
       <div className="flex gap-2 mt-2">
-        {onCancel && <button type="button" className="btn-secondary flex-1" onClick={onCancel}>Cancelar</button>}
+        {onCancel && <button type="button" className="btn-secondary flex-1" onClick={onCancel}>{tx('Cancelar')}</button>}
         <button className="btn-primary flex-1" disabled={enviando || !puedeCobrar || !plan || (aCredito ? !credito.cuenta || !!credito.cuenta.bloqueo : !!cobro.error) || !!errorDescuentoPlan(plan, descuento)}>
-          {enviando ? 'Renovando...' : corte === null && !aCredito ? 'Abre un corte para cobrar' : aCredito ? 'Renovar a crédito' : 'Renovar'}
+          {enviando ? tx('Renovando...') : corte === null && !aCredito ? tx('Abre un corte para cobrar') : aCredito ? tx('Renovar a crédito') : tx('Renovar')}
         </button>
       </div>
     </form>

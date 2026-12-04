@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as cortesCajaApi from '../api/cortesCaja';
+import { tx } from '../i18n';
 
 /** Corte de caja abierto de quien tiene la sesion: `undefined` mientras carga, `null` si no tiene. */
 export function useCorteAbierto() {
@@ -15,7 +16,7 @@ export function useCorteAbierto() {
 export default function AvisoSinCorte({ accion, className = '' }) {
   return (
     <div className={`bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3 ${className}`}>
-      ⚠️ No hay corte de caja abierto. Debes <Link to="/cortes-caja" className="underline font-semibold">abrir un corte</Link> antes de poder {accion}.
+      ⚠️ {tx('No hay corte de caja abierto. Debes')} <Link to="/cortes-caja" className="underline font-semibold">{tx('abrir un corte')}</Link> {tx('antes de poder {0}', accion)}.
     </div>
   );
 }

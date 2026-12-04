@@ -1,13 +1,22 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { applyDefaultBrand } from '../utils/theme';
+import { tx, LANG, setLang } from '../i18n';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import PublicFooter from '../components/PublicFooter.jsx';
+import PantallaMantenimiento from '../components/PantallaMantenimiento.jsx';
+import { getMantenimientoPublico } from '../api/mantenimiento';
+import { mensajeMantenimientoProgramado, mensajeMantenimientoEnCurso } from '../utils/mensajesMantenimiento';
+
+// Cada cuanto se vuelve a revisar la ventana de mantenimiento, por si alguien se queda en esta
+// pantalla mientras empieza o termina (la pantalla de mantenimiento "se actualiza sola").
+const MANTENIMIENTO_POLL_MS = 60000;
 
 const BENEFICIOS = [
-  { titulo: 'Membresías y alumnos', texto: 'Altas, renovaciones, pagos y asistencia en un solo lugar.' },
-  { titulo: 'Caja y punto de venta', texto: 'Cortes de caja, ventas de tienda y apartados en línea.' },
-  { titulo: 'Clases e instalaciones', texto: 'Horarios, cupos, instructores y varias sucursales.' },
+  { titulo: tx('Membresías y alumnos'), texto: tx('Altas, renovaciones, pagos y asistencia en un solo lugar.') },
+  { titulo: tx('Caja y punto de venta'), texto: tx('Cortes de caja, ventas de tienda y apartados en línea.') },
+  { titulo: tx('Clases e instalaciones'), texto: tx('Horarios, cupos, instructores y varias sucursales.') },
 ];
 
 function Logo({ className = '' }) {
@@ -34,6 +43,8 @@ function IconoCampo({ children }) {
 }
 
 export default function Login() {
+  // Aun sin centro: color por defecto (igual que DemoPV).
+  useEffect(() => { applyDefaultBrand(); }, []);
   const { login } = useAuth();
   const navigate = useNavigate();
   // El correo de bienvenida trae ?email=... para que solo falte la contraseña temporal.
@@ -42,12 +53,31 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // Aviso de mantenimiento (de la plataforma, ver pages/Mantenimiento.jsx). Con la ventana EN
+  // CURSO solo se ve la pantalla de mantenimiento; /login?admin muestra el formulario para el
+  // SUPER_ADMIN (el backend rechaza a cualquier otro rol).
+  const [ventana, setVentana] = useState(null);
+  const modoAdmin = searchParams.has('admin');
+  const mantenimientoEnCurso = ventana?.fase === 'EN_CURSO';
+  const mostrarPantallaMantenimiento = mantenimientoEnCurso && !modoAdmin;
+
+  const cargarVentana = useCallback(() => {
+    getMantenimientoPublico()
+      .then(({ data }) => setVentana(data.data ?? null))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    cargarVentana();
+    const intervalo = setInterval(cargarVentana, MANTENIMIENTO_POLL_MS);
+    return () => clearInterval(intervalo);
+  }, [cargarVentana]);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
     if (!email || !password) {
-      setError('Ingresa tu correo y contraseña');
+      setError(tx('Ingresa tu correo y contraseña'));
       return;
     }
     setLoading(true);
@@ -56,9 +86,11 @@ export default function Login() {
       navigate('/');
     } catch (err) {
       if (err.response) {
-        setError(err.response.data?.message || 'Credenciales inválidas');
+        setError(err.response.data?.message ? tx(err.response.data.message) : tx('Credenciales inválidas'));
+        // La ventana pudo empezar despues de la ultima revision: se actualiza el aviso ya.
+        if (err.response.status === 503) cargarVentana();
       } else {
-        setError('No se pudo conectar con el servidor. Verifica tu conexión e intenta de nuevo.');
+        setError(tx('No se pudo conectar con el servidor. Verifica tu conexión e intenta de nuevo.'));
       }
     } finally {
       setLoading(false);
@@ -84,10 +116,10 @@ export default function Login() {
 
         <div className="relative max-w-md">
           <h2 className="text-3xl xl:text-4xl font-semibold leading-tight tracking-tight">
-            Todo tu centro deportivo, en orden.
+            {tx('Todo tu centro deportivo, en orden.')}
           </h2>
           <p className="mt-4 text-brand-100/90 leading-relaxed">
-            La plataforma para administrar gimnasios, academias y clubes: desde la recepción hasta el corte de caja.
+            {tx('La plataforma para administrar gimnasios, academias y clubes: desde la recepción hasta el corte de caja.')}
           </p>
           <ul className="mt-10 space-y-5">
             {BENEFICIOS.map((b) => (
@@ -110,7 +142,16 @@ export default function Login() {
       </aside>
 
       {/* Formulario */}
-      <main className="flex flex-1 flex-col bg-gray-50 lg:bg-white">
+      <main className="relative flex flex-1 flex-col bg-gray-50 lg:bg-white">
+        {/* Idioma (nexora-hotel): preferencia de este navegador, se conserva al entrar al portal. */}
+        <div className="absolute right-4 top-4 flex rounded-lg bg-white p-0.5 text-xs font-semibold ring-1 ring-gray-200">
+          {[['es', 'ES'], ['en', 'EN']].map(([codigo, etiqueta]) => (
+            <button key={codigo} type="button" onClick={() => setLang(codigo)} aria-pressed={LANG === codigo}
+              className={'rounded-md px-2.5 py-1 ' + (LANG === codigo ? 'bg-brand-600 text-white' : 'text-gray-500 hover:text-gray-800')}>
+              {etiqueta}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
           <div className="w-full max-w-sm">
             <div className="mb-8 flex justify-center lg:hidden">
@@ -118,8 +159,22 @@ export default function Login() {
             </div>
 
             <div className="rounded-2xl bg-white p-6 shadow-xl shadow-gray-200/60 ring-1 ring-gray-100 sm:p-8 lg:p-0 lg:shadow-none lg:ring-0">
-              <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Bienvenido de nuevo</h1>
-              <p className="mt-1.5 text-sm text-gray-500">Inicia sesión para continuar con tu centro.</p>
+              {mostrarPantallaMantenimiento ? <PantallaMantenimiento fin={ventana.fin} /> : (
+              <>
+              {ventana && (
+                <div
+                  role="status"
+                  className={'mb-6 rounded-lg border px-3 py-2.5 text-sm ' + (mantenimientoEnCurso
+                    ? 'border-red-200 bg-red-50 text-red-700'
+                    : 'border-amber-200 bg-amber-50 text-amber-800')}
+                >
+                  {mantenimientoEnCurso
+                    ? tx('Acceso de administrador: {0} Solo el super admin puede entrar.', mensajeMantenimientoEnCurso(ventana.fin))
+                    : mensajeMantenimientoProgramado(ventana.inicio, ventana.fin)}
+                </div>
+              )}
+              <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{tx('Bienvenido de nuevo')}</h1>
+              <p className="mt-1.5 text-sm text-gray-500">{tx('Inicia sesión para continuar con tu centro.')}</p>
 
               <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
                 {error && (
@@ -132,7 +187,7 @@ export default function Login() {
                 )}
 
                 <div>
-                  <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium text-gray-700">Correo electrónico</label>
+                  <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium text-gray-700">{tx('Correo electrónico')}</label>
                   <div className="relative">
                     <IconoCampo>
                       <rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" />
@@ -143,7 +198,7 @@ export default function Login() {
                       autoComplete="email"
                       autoFocus
                       maxLength={150}
-                      placeholder="tu@correo.com"
+                      placeholder={tx('tu@correo.com')}
                       className="input py-2.5 pl-10"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -153,9 +208,9 @@ export default function Login() {
 
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
-                    <label htmlFor="login-password" className="block text-sm font-medium text-gray-700">Contraseña</label>
+                    <label htmlFor="login-password" className="block text-sm font-medium text-gray-700">{tx('Contraseña')}</label>
                     <Link to="/forgot-password" className="text-xs font-medium text-brand-600 hover:text-brand-700 hover:underline">
-                      ¿Olvidaste tu contraseña?
+                      {tx('¿Olvidaste tu contraseña?')}
                     </Link>
                   </div>
                   <div className="relative">
@@ -183,7 +238,7 @@ export default function Login() {
                       <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
                     </svg>
                   )}
-                  {loading ? 'Entrando...' : 'Iniciar sesión'}
+                  {loading ? tx('Entrando...') : tx('Iniciar sesión')}
                 </button>
               </form>
 
@@ -191,8 +246,10 @@ export default function Login() {
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
                 </svg>
-                Conexión segura · Tu sesión está protegida
+                {tx('Conexión segura · Tu sesión está protegida')}
               </p>
+              </>
+              )}
             </div>
           </div>
         </div>

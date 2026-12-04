@@ -1,4 +1,5 @@
 import { useEscapeClose } from '../hooks/useEscapeClose.js';
+import { tx } from '../i18n';
 
 export default function Modal({ title, onClose, children, wide }) {
   useEscapeClose(onClose);
@@ -10,7 +11,7 @@ export default function Modal({ title, onClose, children, wide }) {
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-800">{title}</h2>
-          <button className="text-gray-400 hover:text-gray-600" onClick={onClose} aria-label="Cerrar">
+          <button className="text-gray-400 hover:text-gray-600" onClick={onClose} aria-label={tx('Cerrar')}>
             ✕
           </button>
         </div>

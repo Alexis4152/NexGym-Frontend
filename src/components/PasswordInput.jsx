@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tx } from '../i18n';
 
 /** Input de contrasena con icono de ojo para mostrar/ocultar lo que se esta escribiendo
  * (login, restablecer y cambio obligatorio de contrasena). className va en el contenedor
@@ -14,7 +15,7 @@ export default function PasswordInput({ className = '', inputClassName = '', ...
         tabIndex={-1}
         onClick={() => setVisible((v) => !v)}
         className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600"
-        aria-label={visible ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+        aria-label={visible ? tx('Ocultar contraseña') : tx('Mostrar contraseña')}
       >
         {visible ? (
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

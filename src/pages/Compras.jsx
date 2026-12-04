@@ -6,13 +6,17 @@ import * as comprasApi from '../api/compras';
 import * as inventarioApi from '../api/inventario';
 import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
+import Pagination from '../components/Pagination.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 
 const emptyItem = { articuloId: '', descripcion: '', cantidad: 1, costoUnitario: '' };
 
 export default function Compras() {
   const [proveedores, setProveedores] = useState([]);
-  const [compras, setCompras] = useState([]);
+  const [comprasPage, setComprasPage] = useState({ content: [], totalPages: 0, totalElements: 0 });
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
+  const compras = comprasPage.content;
   const [articulos, setArticulos] = useState([]);
   const [modalCompra, setModalCompra] = useState(false);
   const [compraForm, setCompraForm] = useState({ proveedorId: '', fechaPlaneada: '', notas: '' });
@@ -21,12 +25,16 @@ export default function Compras() {
 
   useEffect(() => {
     proveedoresApi.listProveedores(0, 100).then(({ data }) => setProveedores(data.data.content));
-    loadCompras();
     inventarioApi.listArticulos('', 0, 200).then(({ data }) => setArticulos(data.data.content));
   }, []);
 
+  useEffect(() => {
+    loadCompras();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, size]);
+
   function loadCompras() {
-    comprasApi.listCompras(0, 50).then(({ data }) => setCompras(data.data.content));
+    comprasApi.listCompras(page, size).then(({ data }) => setComprasPage(data.data));
   }
 
   function updateItem(i, patch) {
@@ -113,6 +121,10 @@ export default function Compras() {
               {compras.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-gray-400">Sin compras registradas</td></tr>}
             </tbody>
           </table>
+          <Pagination
+            page={page} totalPages={comprasPage.totalPages} onChange={setPage}
+            size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={comprasPage.totalElements}
+          />
         </div>
 
       {modalCompra && (

@@ -15,6 +15,7 @@ import { getCentroActual } from '../api/centros';
 import { describirPlan, planLleno, textoCupo } from '../utils/planes.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { maximoDescuento, textoTope, tieneTope } from '../utils/descuentos.js';
+import { tx } from '../i18n';
 
 const SCAN_GAP_MS = 50;
 const MIN_CODE_LENGTH = 3;
@@ -34,10 +35,10 @@ function topePiezas(item) {
 }
 
 const TIPOS_TICKET = [
-  { value: 'NINGUNO', label: 'Sin ticket' },
-  { value: 'FISICO', label: '🖨️ Fisico' },
-  { value: 'DIGITAL', label: '📧 Digital' },
-  { value: 'AMBOS', label: '🖨️📧 Ambos' },
+  { value: 'NINGUNO', label: tx('Sin ticket') },
+  { value: 'FISICO', label: '🖨️ ' + tx('Físico') },
+  { value: 'DIGITAL', label: '📧 ' + tx('Digital') },
+  { value: 'AMBOS', label: '🖨️📧 ' + tx('Ambos') },
 ];
 
 function lineGross(item) {
@@ -148,15 +149,15 @@ export default function VentaPos() {
       const { data } = await alumnosApi.buscarAlumnoPorQr(clienteNombre.trim());
       setClienteNombre(data.data.nombre);
       if (data.data.email) setClienteEmail(data.data.email);
-      notify(`Cliente identificado: ${data.data.nombre}`, 'success');
+      notify(tx('Cliente identificado: {0}', data.data.nombre), 'success');
     } catch {
-      notify('Ningun alumno tiene ese codigo QR', 'error');
+      notify(tx('Ningún alumno tiene ese código QR'), 'error');
     }
   }
 
   function seleccionarPlanPos(p) {
     if (planLleno(p)) {
-      notify('Este plan ya alcanzo su cupo maximo de alumnos', 'error');
+      notify(tx('Este plan ya alcanzó su cupo máximo de alumnos'), 'error');
       return;
     }
     setPlanSeleccionado(p);
@@ -231,10 +232,10 @@ export default function VentaPos() {
       if (data.data) {
         addToCart(data.data);
       } else {
-        notify(`Codigo "${codigo}" no encontrado`, 'error');
+        notify(tx('Código "{0}" no encontrado', codigo), 'error');
       }
     } catch {
-      notify(`Codigo "${codigo}" no encontrado`, 'error');
+      notify(tx('Código "{0}" no encontrado', codigo), 'error');
     }
   }
 
@@ -278,9 +279,9 @@ export default function VentaPos() {
         try {
           const articulo = await porTexto();
           if (articulo) addToCart(articulo);
-          else notify(`No se encontró "${texto}"`, 'error');
+          else notify(tx('No se encontró "{0}"', texto), 'error');
         } catch {
-          notify('No se pudo buscar el producto', 'error');
+          notify(tx('No se pudo buscar el producto'), 'error');
         }
       })();
     }
@@ -288,22 +289,22 @@ export default function VentaPos() {
 
   function addToCart(articulo) {
     if (articulo.id == null) {
-      notify('Elige la sucursal en la que vendes para agregar productos', 'error');
+      notify(tx('Elige la sucursal en la que vendes para agregar productos'), 'error');
       return;
     }
     if (articulo.stock <= 0) {
-      notify(`"${articulo.nombre}" no tiene stock disponible`, 'error');
+      notify(tx('"{0}" no tiene stock disponible', articulo.nombre), 'error');
       return;
     }
     setCart((prev) => {
       const existente = prev.find((i) => i.articuloId === articulo.id);
       if (existente) {
         if (existente.cantidad + 1 > articulo.stock) {
-          notify(`Ya tienes el maximo disponible de "${articulo.nombre}" en el carrito`, 'error');
+          notify(tx('Ya tienes el máximo disponible de "{0}" en el carrito', articulo.nombre), 'error');
           return prev;
         }
         if (existente.cantidad + 1 > topePiezas(existente)) {
-          notify(`La cantidad máxima de "${articulo.nombre}" es ${topePiezas(existente).toLocaleString('es-MX')} piezas`, 'error');
+          notify(tx('La cantidad máxima de "{0}" es {1} piezas', articulo.nombre, topePiezas(existente).toLocaleString('es-MX')), 'error');
           return prev;
         }
         return prev.map((i) => (i.articuloId === articulo.id ? { ...i, cantidad: i.cantidad + 1 } : i));
@@ -314,7 +315,7 @@ export default function VentaPos() {
         descuentoMaximoMonto: articulo.descuentoMaximoMonto, descuentoMaximoPorcentaje: articulo.descuentoMaximoPorcentaje,
       }];
     });
-    notify(`"${articulo.nombre}" agregado`, 'success');
+    notify(tx('"{0}" agregado', articulo.nombre), 'success');
     // Solo se limpia la busqueda por texto: navegando por categoria (sin texto) el
     // catalogo debe permanecer visible tras agregar, igual que en DemoPV.
     if (query.trim()) {
@@ -327,7 +328,7 @@ export default function VentaPos() {
   function updateCantidad(articuloId, nuevaCantidad) {
     const linea = cart.find((i) => i.articuloId === articuloId);
     if (linea && nuevaCantidad > topePiezas(linea) && topePiezas(linea) < linea.stock) {
-      notify(`La cantidad máxima de "${linea.nombre}" es ${topePiezas(linea).toLocaleString('es-MX')} piezas`, 'error');
+      notify(tx('La cantidad máxima de "{0}" es {1} piezas', linea.nombre, topePiezas(linea).toLocaleString('es-MX')), 'error');
     }
     setCart((prev) => prev.map((i) => {
       if (i.articuloId !== articuloId) return i;
@@ -351,7 +352,7 @@ export default function VentaPos() {
     let descuento = valor;
     const maximo = maximoDescuento(item.precioUnitario, item.cantidad, item.descuentoMaximoMonto, item.descuentoMaximoPorcentaje);
     if (Number(valor) > maximo + 0.001) {
-      avisarDescuentoUnaVez(`Descuento máximo de "${item.nombre}": ${textoTope(item.descuentoMaximoMonto, item.descuentoMaximoPorcentaje, true)}. En esta línea, hasta ${fmt(maximo)}.`);
+      avisarDescuentoUnaVez(tx('Descuento máximo de "{0}": {1}. En esta línea, hasta {2}.', item.nombre, textoTope(item.descuentoMaximoMonto, item.descuentoMaximoPorcentaje, true), fmt(maximo)));
       descuento = Math.round(maximo * 100) / 100;
     }
     setCart((prev) => prev.map((i) => (i.articuloId === articuloId ? { ...i, descuento } : i)));
@@ -359,14 +360,14 @@ export default function VentaPos() {
 
   async function removeItem(articuloId) {
     const linea = cart.find((i) => i.articuloId === articuloId);
-    const ok = await confirmDialog(`¿Quitar "${linea?.nombre || 'este artículo'}" del carrito?`, { confirmLabel: 'Sí, quitar', danger: true });
+    const ok = await confirmDialog(tx('¿Quitar "{0}" del carrito?', linea?.nombre || tx('este artículo')), { confirmLabel: tx('Sí, quitar'), danger: true });
     if (!ok) return;
     setCart((prev) => prev.filter((i) => i.articuloId !== articuloId));
   }
 
   async function clearCart() {
     if (cart.length === 0) return;
-    const ok = await confirmDialog('Vaciar el carrito?', { danger: true });
+    const ok = await confirmDialog(tx('¿Vaciar el carrito?'), { danger: true });
     if (!ok) return;
     setCart([]);
   }
@@ -385,8 +386,8 @@ export default function VentaPos() {
   // "Mas opciones" se abre solo si alguno de sus campos tiene error, para no esconderlo.
   const masOpcionesAbierto = masOpciones || digitalEmailMissing;
   const resumenOpciones = [
-    TIPOS_TICKET.find((t) => t.value === tipoTicket)?.label.replace(/^[^A-Za-zÁ-ú]+/, '') || 'Sin ticket',
-    clienteNombre.trim() || 'sin cliente',
+    TIPOS_TICKET.find((t) => t.value === tipoTicket)?.label.replace(/^[^A-Za-zÁ-ú]+/, '') || tx('Sin ticket'),
+    clienteNombre.trim() || tx('sin cliente'),
   ].join(' · ');
 
   // Sin corte solo se puede vender a credito; y si deja un pago, errorCredito pide el corte.
@@ -395,19 +396,19 @@ export default function VentaPos() {
 
   async function handleCheckout() {
     if (cart.length === 0) {
-      notify('Agrega al menos un articulo', 'error');
+      notify(tx('Agrega al menos un artículo'), 'error');
       return;
     }
     if (!puedeCobrar) {
-      notify('Debes abrir un corte de caja antes de vender', 'error');
+      notify(tx('Debes abrir un corte de caja antes de vender'), 'error');
       return;
     }
     if (cashAmountMissing) {
-      notify('Ingresa el monto recibido en efectivo', 'error');
+      notify(tx('Ingresa el monto recibido en efectivo'), 'error');
       return;
     }
     if (digitalEmailMissing) {
-      notify('El correo del cliente es obligatorio para el ticket digital', 'error');
+      notify(tx('El correo del cliente es obligatorio para el ticket digital'), 'error');
       return;
     }
     const esCredito = metodoPago === 'CREDITO';
@@ -417,8 +418,8 @@ export default function VentaPos() {
     }
     const abonoCredito = esCredito && credito.abono !== '' ? Number(credito.abono) : 0;
     const ok = await confirmDialog(esCredito
-      ? `¿Vender a crédito a ${credito.cuenta.nombre} por ${fmt(subtotal)}?${abonoCredito > 0 ? ` Deja ${fmt(abonoCredito)}.` : ''} Quedará debiendo ${fmt(Number(credito.cuenta.saldo) + subtotal + interesCompra(credito.cuenta, subtotal, abonoCredito) - abonoCredito)}.`
-      : `Registrar venta por ${subtotal.toFixed(2)}?`);
+      ? tx('¿Vender a crédito a {0} por {1}?', credito.cuenta.nombre, fmt(subtotal)) + (abonoCredito > 0 ? ' ' + tx('Deja ${0}.', abonoCredito.toFixed(2)) : '') + ' ' + tx('Quedará debiendo ${0}.', (Number(credito.cuenta.saldo) + subtotal + interesCompra(credito.cuenta, subtotal, abonoCredito) - abonoCredito).toFixed(2))
+      : tx('¿Registrar venta por {0}?', fmt(subtotal)));
     if (!ok) return;
 
     setLoading(true);
@@ -440,14 +441,14 @@ export default function VentaPos() {
       };
       const { data } = await ventasApi.createVenta(payload);
       const venta = data.data;
-      notify('Venta registrada', 'success');
+      notify(tx('Venta registrada'), 'success');
 
       if (venta.tipoTicket === 'FISICO' || venta.tipoTicket === 'AMBOS') {
         setPrinting(true);
         try {
           await printVentaTicket(venta.id);
         } catch (err) {
-          notify(err.message || 'No se pudo imprimir el ticket', 'error');
+          notify(err.message || tx('No se pudo imprimir el ticket'), 'error');
         } finally {
           setPrinting(false);
         }
@@ -465,7 +466,7 @@ export default function VentaPos() {
       cargarCorte();
       searchInputRef.current?.focus();
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo registrar la venta', 'error');
+      notify(err.response?.data?.message || tx('No se pudo registrar la venta'), 'error');
     } finally {
       setLoading(false);
     }
@@ -476,33 +477,33 @@ export default function VentaPos() {
     setPrinting(true);
     try {
       await printVentaTicket(success.id);
-      notify('Ticket enviado a la impresora', 'success');
+      notify(tx('Ticket enviado a la impresora'), 'success');
     } catch (err) {
-      notify(err.message || 'No se pudo imprimir el ticket', 'error');
+      notify(err.message || tx('No se pudo imprimir el ticket'), 'error');
     } finally {
       setPrinting(false);
     }
   }
 
   if (loadingCorte) {
-    return <p className="text-sm text-gray-400">Cargando...</p>;
+    return <p className="text-sm text-gray-400">{tx('Cargando...')}</p>;
   }
 
   if (successMembresia) {
     return (
       <div className="max-w-md mx-auto card text-center">
         <p className="text-4xl mb-2">✅</p>
-        <h2 className="text-lg font-bold text-gray-800 mb-1">Membresia registrada</h2>
+        <h2 className="text-lg font-bold text-gray-800 mb-1">{tx('Membresía registrada')}</h2>
         <p className="text-sm text-gray-500 mb-4">{successMembresia.alumnoNombre}</p>
         <div className="text-left text-sm space-y-1 mb-4 border-t border-b border-gray-100 py-3">
-          <div className="flex justify-between"><span>Plan</span><strong>{successMembresia.planNombre}</strong></div>
-          <div className="flex justify-between"><span>Total</span><strong>${Number(successMembresia.precioFinal).toFixed(2)}</strong></div>
-          <div className="flex justify-between text-gray-500"><span>Pagado</span><span>${Number(successMembresia.totalPagado).toFixed(2)}</span></div>
+          <div className="flex justify-between"><span>{tx('Plan')}</span><strong>{successMembresia.planNombre}</strong></div>
+          <div className="flex justify-between"><span>{tx('Total')}</span><strong>${Number(successMembresia.precioFinal).toFixed(2)}</strong></div>
+          <div className="flex justify-between text-gray-500"><span>{tx('Pagado')}</span><span>${Number(successMembresia.totalPagado).toFixed(2)}</span></div>
           {Number(successMembresia.saldo) > 0 && (
-            <div className="flex justify-between text-amber-600"><span>Saldo pendiente</span><span>${Number(successMembresia.saldo).toFixed(2)}</span></div>
+            <div className="flex justify-between text-amber-600"><span>{tx('Saldo pendiente')}</span><span>${Number(successMembresia.saldo).toFixed(2)}</span></div>
           )}
         </div>
-        <button className="btn-primary w-full" onClick={nuevaMembresia}>Registrar otra membresia</button>
+        <button className="btn-primary w-full" onClick={nuevaMembresia}>{tx('Registrar otra membresía')}</button>
       </div>
     );
   }
@@ -515,14 +516,14 @@ export default function VentaPos() {
           className={'px-4 py-1.5 rounded-full text-sm font-medium transition-colors ' + (tab === 'productos' ? 'bg-white text-brand-700 shadow-sm' : 'text-gray-500 hover:text-gray-700')}
           onClick={() => setTab('productos')}
         >
-          🛒 Productos
+          🛒 {tx('Productos')}
         </button>
         <button
           type="button"
           className={'px-4 py-1.5 rounded-full text-sm font-medium transition-colors ' + (tab === 'membresias' ? 'bg-white text-brand-700 shadow-sm' : 'text-gray-500 hover:text-gray-700')}
           onClick={() => setTab('membresias')}
         >
-          🎫 Membresias y planes
+          🎫 {tx('Membresías y planes')}
         </button>
       </div>
 
@@ -530,7 +531,7 @@ export default function VentaPos() {
         <div>
           {!corteAbierto && (
             <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3 mb-4">
-              ⚠️ No hay corte de caja abierto. Debes <Link to="/cortes-caja" className="underline font-semibold">abrir un corte</Link> antes de poder registrar una membresía{puedeCredito && ' (a crédito sin dejar pago no hace falta)'}.
+              ⚠️ {tx('No hay corte de caja abierto. Debes')} <Link to="/cortes-caja" className="underline font-semibold">{tx('abrir un corte')}</Link> {tx('antes de poder registrar una membresía')}{puedeCredito && ' ' + tx('(a crédito sin dejar pago no hace falta)')}.
             </div>
           )}
           <div className="grid lg:grid-cols-3 gap-4">
@@ -554,10 +555,10 @@ export default function VentaPos() {
                     <h3 className="font-semibold text-gray-800">{p.nombre}</h3>
                     <p className="text-2xl font-bold text-brand-700 my-1">${Number(p.precio).toFixed(2)}</p>
                     <p className="text-xs text-gray-500">
-                      {p.tipoPlan === 'PERIODO' && `${p.duracionCantidad} ${p.duracionUnidad?.toLowerCase()}(s)`}
-                      {p.tipoPlan === 'POR_CLASES' && `${p.numeroClasesIncluidas} clases`}
-                      {p.tipoPlan === 'PASE' && '1 clase individual'}
-                      {p.tipoPlan === 'PERSONALIZADO' && 'Personalizado'}
+                      {p.tipoPlan === 'PERIODO' && `${p.duracionCantidad} ${tx(p.duracionUnidad || '').toLowerCase()}(s)`}
+                      {p.tipoPlan === 'POR_CLASES' && tx('{0} clases', p.numeroClasesIncluidas)}
+                      {p.tipoPlan === 'PASE' && tx('1 clase individual')}
+                      {p.tipoPlan === 'PERSONALIZADO' && tx('Personalizado')}
                     </p>
                     {textoCupo(p) && (
                       <p className={'text-xs mt-1 font-medium ' + (lleno ? 'text-red-500' : 'text-emerald-600')}>{textoCupo(p)}</p>
@@ -565,12 +566,12 @@ export default function VentaPos() {
                   </button>
                 );
               })}
-              {planes.length === 0 && <p className="text-sm text-gray-500">Aun no hay planes de membresia activos.</p>}
+              {planes.length === 0 && <p className="text-sm text-gray-500">{tx('Aún no hay planes de membresía activos.')}</p>}
             </div>
           </div>
 
           <div className="card h-fit sticky top-4 space-y-3">
-            <h3 className="font-semibold text-gray-700">Plan seleccionado</h3>
+            <h3 className="font-semibold text-gray-700">{tx('Plan seleccionado')}</h3>
             {planSeleccionado ? (
               <>
                 <div>
@@ -584,11 +585,11 @@ export default function VentaPos() {
                   )}
                 </div>
                 <button className="btn-primary w-full" disabled={planLleno(planSeleccionado) || (!corteAbierto && !puedeCredito)} onClick={() => setModalRegistrarMembresia(true)}>
-                  {planLleno(planSeleccionado) ? 'Cupo lleno' : !corteAbierto && !puedeCredito ? 'Abre un corte primero' : 'Registrar membresia'}
+                  {planLleno(planSeleccionado) ? tx('Cupo lleno') : !corteAbierto && !puedeCredito ? tx('Abre un corte primero') : tx('Registrar membresía')}
                 </button>
               </>
             ) : (
-              <p className="text-sm text-gray-400">Selecciona un plan de la lista para ver su informacion.</p>
+              <p className="text-sm text-gray-400">{tx('Selecciona un plan de la lista para ver su información.')}</p>
             )}
           </div>
           </div>
@@ -603,35 +604,35 @@ export default function VentaPos() {
           <div role="status" className="rounded-xl border-2 border-emerald-300 bg-emerald-50 px-4 py-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <div className="min-w-0">
-                <p className="font-bold text-emerald-900">✅ Venta #{success.id} registrada · {fmt(success.total)}</p>
+                <p className="font-bold text-emerald-900">✅ {tx('Venta #{0} registrada', success.id)} · {fmt(success.total)}</p>
                 <p className="text-sm text-emerald-800">
-                  {success.creditoAlumnoNombre && <>A crédito de {success.creditoAlumnoNombre} · </>}
-                  {Number(success.creditoInteres) > 0 && <>Interés {fmt(success.creditoInteres)} · </>}
-                  {success.montoRecibido != null && <>Recibido {fmt(success.montoRecibido)} · </>}
-                  {Number(success.descuento) > 0 && <>Descuento -{fmt(success.descuento)} · </>}
-                  {success.tipoTicket === 'NINGUNO' ? 'Sin ticket'
-                    : success.tipoTicket === 'FISICO' ? 'Ticket físico'
-                      : success.clienteEmail ? `Ticket enviado a ${success.clienteEmail}` : 'Ticket digital'}
+                  {success.creditoAlumnoNombre && <>{tx('A crédito de {0}', success.creditoAlumnoNombre)} · </>}
+                  {Number(success.creditoInteres) > 0 && <>{tx('Interés')} {fmt(success.creditoInteres)} · </>}
+                  {success.montoRecibido != null && <>{tx('Recibido')} {fmt(success.montoRecibido)} · </>}
+                  {Number(success.descuento) > 0 && <>{tx('Descuento')} -{fmt(success.descuento)} · </>}
+                  {success.tipoTicket === 'NINGUNO' ? tx('Sin ticket')
+                    : success.tipoTicket === 'FISICO' ? tx('Ticket físico')
+                      : success.clienteEmail ? tx('Ticket enviado a {0}', success.clienteEmail) : tx('Ticket digital')}
                 </p>
               </div>
               {success.creditoSaldoDespues != null && (
                 <div className="flex items-baseline gap-2 sm:border-l sm:border-emerald-200 sm:pl-6">
-                  <span className="text-xs font-bold text-amber-700 uppercase tracking-wide">Debe ahora</span>
+                  <span className="text-xs font-bold text-amber-700 uppercase tracking-wide">{tx('Debe ahora')}</span>
                   <span className="text-3xl font-extrabold text-amber-700">{fmt(success.creditoSaldoDespues)}</span>
                 </div>
               )}
               {success.montoRecibido != null && (
                 <div className="flex items-baseline gap-2 sm:border-l sm:border-emerald-200 sm:pl-6">
-                  <span className="text-xs font-bold text-emerald-700 uppercase tracking-wide">Cambio</span>
+                  <span className="text-xs font-bold text-emerald-700 uppercase tracking-wide">{tx('Cambio')}</span>
                   <span className="text-3xl font-extrabold text-emerald-700">{fmt(success.cambio)}</span>
                 </div>
               )}
               <div className="flex items-center gap-2 ml-auto">
                 <button type="button" disabled={printing} onClick={handleReimprimir}
                   className="px-3 py-2 rounded-lg text-sm font-semibold border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-100 disabled:opacity-50">
-                  🖨️ {printing ? 'Imprimiendo...' : 'Reimprimir'}
+                  🖨️ {printing ? tx('Imprimiendo...') : tx('Reimprimir')}
                 </button>
-                <button type="button" aria-label="Cerrar aviso" onClick={() => setSuccess(null)}
+                <button type="button" aria-label={tx('Cerrar aviso')} onClick={() => setSuccess(null)}
                   className="w-10 h-10 rounded-lg border border-emerald-300 bg-white text-emerald-800 text-lg hover:bg-emerald-100">✕</button>
               </div>
             </div>
@@ -640,12 +641,12 @@ export default function VentaPos() {
 
         {!puedeCobrar && (
           <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3">
-            ⚠️ No hay corte de caja abierto. Debes <Link to="/cortes-caja" className="underline font-semibold">abrir un corte</Link> antes de poder registrar ventas.
+            ⚠️ {tx('No hay corte de caja abierto. Debes')} <Link to="/cortes-caja" className="underline font-semibold">{tx('abrir un corte')}</Link> {tx('antes de poder registrar ventas.')}
           </div>
         )}
         {!sucursalVenta && (
           <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3">
-            Los productos se muestran de la sucursal de tu caja: abre tu corte de caja (o elige una sucursal arriba) para verlos.
+            {tx('Los productos se muestran de la sucursal de tu caja: abre tu corte de caja (o elige una sucursal arriba) para verlos.')}
           </div>
         )}
 
@@ -656,7 +657,7 @@ export default function VentaPos() {
               className={'px-3 py-1.5 rounded-full text-xs font-medium border ' + (!categoriaId ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50')}
               onClick={() => selectCategory('')}
             >
-              Todas
+              {tx('Todas')}
             </button>
             {categorias.map((c) => (
               <button
@@ -672,19 +673,19 @@ export default function VentaPos() {
           <div className="flex gap-1 bg-gray-100 rounded-full p-1 shrink-0">
             <button
               type="button"
-              title="Vista de lista"
+              title={tx('Vista de lista')}
               className={'px-3 py-1 rounded-full text-xs font-medium transition-colors ' + (viewMode === 'list' ? 'bg-white text-brand-700 shadow-sm' : 'text-gray-500 hover:text-gray-700')}
               onClick={() => changeViewMode('list')}
             >
-              📋 Lista
+              📋 {tx('Lista')}
             </button>
             <button
               type="button"
-              title="Vista con imagenes"
+              title={tx('Vista con imágenes')}
               className={'px-3 py-1 rounded-full text-xs font-medium transition-colors ' + (viewMode === 'images' ? 'bg-white text-brand-700 shadow-sm' : 'text-gray-500 hover:text-gray-700')}
               onClick={() => changeViewMode('images')}
             >
-              🖼️ Imagenes
+              🖼️ {tx('Imágenes')}
             </button>
           </div>
         </div>
@@ -693,7 +694,7 @@ export default function VentaPos() {
           <input
             ref={searchInputRef}
             className="input"
-            placeholder="Buscar por nombre o escanear codigo de barras..."
+            placeholder={tx('Buscar por nombre o escanear código de barras...')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
@@ -721,7 +722,7 @@ export default function VentaPos() {
                         <div className="flex items-center justify-between mt-1">
                           <span className="font-bold text-brand-700 text-sm">${Number(r.precioVenta || 0).toFixed(2)}</span>
                           <span className={'text-xs ' + (r.stock <= r.stockMinimo ? 'text-red-500' : 'text-gray-400')}>
-                            Disp: {r.stock}
+                            {tx('Disp.')}: {r.stock}
                           </span>
                         </div>
                       </div>
@@ -739,7 +740,7 @@ export default function VentaPos() {
                     onClick={() => addToCart(r)}
                   >
                     <span>{r.nombre}</span>
-                    <span className="text-gray-400">${Number(r.precioVenta || 0).toFixed(2)} · stock {r.stock}</span>
+                    <span className="text-gray-400">${Number(r.precioVenta || 0).toFixed(2)} · {tx('stock')} {r.stock}</span>
                   </button>
                 ))}
               </div>
@@ -749,19 +750,19 @@ export default function VentaPos() {
 
         <div className="card overflow-auto shrink-0 lg:max-h-[45%] !pt-0">
           <div className="flex items-center justify-between py-2 sticky top-0 bg-white z-10">
-            <h3 className="font-semibold text-gray-700">Carrito{cart.length > 0 ? ` (${cart.reduce((n, i) => n + i.cantidad, 0)})` : ''}</h3>
+            <h3 className="font-semibold text-gray-700">{tx('Carrito')}{cart.length > 0 ? ` (${cart.reduce((n, i) => n + i.cantidad, 0)})` : ''}</h3>
             {cart.length > 0 && (
-              <button className="btn-danger text-xs !px-3 !py-1.5" onClick={clearCart}>Vaciar carrito</button>
+              <button className="btn-danger text-xs !px-3 !py-1.5" onClick={clearCart}>{tx('Vaciar carrito')}</button>
             )}
           </div>
           <table className="w-full text-sm">
             <thead className="sticky top-10 bg-white z-10">
               <tr className="text-left text-gray-500 border-b border-gray-100">
-                <th className="py-2">Producto</th>
-                <th>Precio</th>
-                <th>Cantidad</th>
-                <th>Descuento</th>
-                <th>Subtotal</th>
+                <th className="py-2">{tx('Producto')}</th>
+                <th>{tx('Precio')}</th>
+                <th>{tx('Cantidad')}</th>
+                <th>{tx('Descuento')}</th>
+                <th>{tx('Subtotal')}</th>
                 <th></th>
               </tr>
             </thead>
@@ -780,7 +781,7 @@ export default function VentaPos() {
                       />
                       <button type="button" className="w-6 h-6 rounded bg-gray-100 hover:bg-gray-200" onClick={() => updateCantidad(item.articuloId, item.cantidad + 1)}>+</button>
                     </div>
-                    <p className="text-xs text-gray-400">disp. {item.stock}</p>
+                    <p className="text-xs text-gray-400">{tx('disp.')} {item.stock}</p>
                   </td>
                   <td>
                     {puedeDescontar && tieneTope(item.descuentoMaximoMonto, item.descuentoMaximoPorcentaje) ? (
@@ -793,13 +794,13 @@ export default function VentaPos() {
                         />
                         <p className={'text-xs ' + (Number(item.descuento || 0) > lineDescuento(item) ? 'text-red-500' : 'text-gray-400')}>
                           {Number(item.descuento || 0) > lineDescuento(item)
-                            ? `máx. $${lineDescuento(item).toFixed(2)}`
+                            ? `${tx('máx.')} $${lineDescuento(item).toFixed(2)}`
                             : textoTope(item.descuentoMaximoMonto, item.descuentoMaximoPorcentaje, true)}
                         </p>
                       </>
                     ) : (
-                      <span className="text-xs text-gray-400" title={puedeDescontar ? 'El dueño no le ha fijado un tope de descuento' : 'No tienes permiso para aplicar descuentos'}>
-                        {puedeDescontar ? 'Sin descuento' : '—'}
+                      <span className="text-xs text-gray-400" title={puedeDescontar ? tx('El dueño no le ha fijado un tope de descuento') : tx('No tienes permiso para aplicar descuentos')}>
+                        {puedeDescontar ? tx('Sin descuento') : '—'}
                       </span>
                     )}
                   </td>
@@ -810,7 +811,7 @@ export default function VentaPos() {
                 </tr>
               ))}
               {cart.length === 0 && (
-                <tr><td colSpan={6} className="py-6 text-center text-gray-400">Busca o escanea un producto para agregarlo</td></tr>
+                <tr><td colSpan={6} className="py-6 text-center text-gray-400">{tx('Busca o escanea un producto para agregarlo')}</td></tr>
               )}
             </tbody>
           </table>
@@ -821,12 +822,12 @@ export default function VentaPos() {
           Cobrar. Lo opcional (ticket, cliente, correo) queda plegado abajo. */}
       <div className="card h-fit sticky top-4 space-y-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
         <div className="rounded-xl bg-brand-50 px-4 py-3">
-          <div className="flex justify-between text-sm text-gray-600"><span>Subtotal</span><span>{fmt(subtotal + descuentoTotal)}</span></div>
+          <div className="flex justify-between text-sm text-gray-600"><span>{tx('Subtotal')}</span><span>{fmt(subtotal + descuentoTotal)}</span></div>
           {descuentoTotal > 0 && (
-            <div className="flex justify-between text-sm text-emerald-700"><span>Descuento</span><span>-{fmt(descuentoTotal)}</span></div>
+            <div className="flex justify-between text-sm text-emerald-700"><span>{tx('Descuento')}</span><span>-{fmt(descuentoTotal)}</span></div>
           )}
           <div className="flex justify-between items-baseline mt-1">
-            <span className="font-bold text-brand-900">Total</span>
+            <span className="font-bold text-brand-900">{tx('Total')}</span>
             <span className="text-3xl font-extrabold text-brand-700 break-all">{fmt(subtotal)}</span>
           </div>
         </div>
@@ -842,21 +843,21 @@ export default function VentaPos() {
         )}
 
         <button className="btn-primary w-full py-3 text-base" disabled={loading || !puedeCobrar || cart.length === 0 || (metodoPago === 'CREDITO' && !!credito.cuenta?.bloqueo)} onClick={handleCheckout}>
-          {loading ? 'Registrando...' : !puedeCobrar ? 'Abre un corte para cobrar'
-            : cart.length === 0 ? 'Agrega productos'
-              : metodoPago === 'CREDITO' ? `Registrar a crédito ${fmt(subtotal)}` : `Cobrar ${fmt(subtotal)}`}
+          {loading ? tx('Registrando...') : !puedeCobrar ? tx('Abre un corte para cobrar')
+            : cart.length === 0 ? tx('Agrega productos')
+              : metodoPago === 'CREDITO' ? `${tx('Registrar a crédito')} ${fmt(subtotal)}` : `${tx('Cobrar')} ${fmt(subtotal)}`}
         </button>
 
         <div className="border-t border-gray-100 pt-2">
           <button type="button" aria-expanded={masOpcionesAbierto} onClick={() => setMasOpciones((v) => !v)}
             className="w-full flex items-center justify-between gap-2 py-2 text-sm font-semibold text-gray-700">
-            <span>{masOpcionesAbierto ? '▾' : '▸'} Más opciones</span>
-            <span className="text-xs font-normal text-gray-500 truncate">{masOpcionesAbierto ? 'Ocultar' : resumenOpciones}</span>
+            <span>{masOpcionesAbierto ? '▾' : '▸'} {tx('Más opciones')}</span>
+            <span className="text-xs font-normal text-gray-500 truncate">{masOpcionesAbierto ? tx('Ocultar') : resumenOpciones}</span>
           </button>
           {masOpcionesAbierto && (
             <div className="space-y-3 mt-1">
               <div>
-                <p className="text-xs font-medium text-gray-600 mb-1">Ticket</p>
+                <p className="text-xs font-medium text-gray-600 mb-1">{tx('Ticket')}</p>
                 <div className="grid grid-cols-2 gap-2">
                   {TIPOS_TICKET.map((t) => (
                     <button key={t.value} type="button" onClick={() => setTipoTicket(t.value)}
@@ -867,16 +868,16 @@ export default function VentaPos() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Cliente (opcional, o escanea su QR)</label>
-                <input maxLength={150} className="input" placeholder="Nombre del cliente o escanea su QR" value={clienteNombre}
+                <label className="block text-xs font-medium text-gray-600 mb-1">{tx('Cliente (opcional, o escanea su QR)')}</label>
+                <input maxLength={150} className="input" placeholder={tx('Nombre del cliente o escanea su QR')} value={clienteNombre}
                   onChange={(e) => setClienteNombre(e.target.value)} onKeyDown={handleClienteKeyDown} />
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Correo para enviar el ticket {tipoTicket === 'DIGITAL' || tipoTicket === 'AMBOS' ? '*' : '(opcional)'}
+                  {tx('Correo para enviar el ticket')} {tipoTicket === 'DIGITAL' || tipoTicket === 'AMBOS' ? '*' : '(' + tx('opcional') + ')'}
                 </label>
-                <input maxLength={150} className="input" placeholder="cliente@correo.com" value={clienteEmail} onChange={(e) => setClienteEmail(e.target.value)} />
-                {digitalEmailMissing && <p className="text-xs text-red-500 mt-1">El ticket digital necesita el correo del cliente</p>}
+                <input maxLength={150} className="input" placeholder={tx('cliente@correo.com')} value={clienteEmail} onChange={(e) => setClienteEmail(e.target.value)} />
+                {digitalEmailMissing && <p className="text-xs text-red-500 mt-1">{tx('El ticket digital necesita el correo del cliente')}</p>}
               </div>
             </div>
           )}
@@ -886,7 +887,7 @@ export default function VentaPos() {
       )}
 
       {modalRegistrarMembresia && planSeleccionado && (
-        <Modal title="Registrar membresia" onClose={() => setModalRegistrarMembresia(false)}>
+        <Modal title={tx('Registrar membresía')} onClose={() => setModalRegistrarMembresia(false)}>
           <RegistrarMembresiaForm
             planFijo={planSeleccionado}
             onSuccess={handleMembresiaRegistrada}

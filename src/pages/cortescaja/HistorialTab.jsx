@@ -31,6 +31,7 @@ export default function HistorialTab({ onCambio }) {
   const esAdmin = isSuperAdmin || isEncargadoOSuperior;
   const [historial, setHistorial] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
   const [filtros, setFiltros] = useState(emptyFiltros);
   const [cajeros, setCajeros] = useState([]);
   const [sucursales, setSucursales] = useState([]);
@@ -47,10 +48,10 @@ export default function HistorialTab({ onCambio }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => { cargar(); }, [page, filtros]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { cargar(); }, [page, filtros, size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function cargar() {
-    cortesCajaApi.listCortesCaja(filtros, page, 20).then(({ data }) => setHistorial(data.data));
+    cortesCajaApi.listCortesCaja(filtros, page, size).then(({ data }) => setHistorial(data.data));
   }
 
   async function abrirResolver(c) {
@@ -151,7 +152,10 @@ export default function HistorialTab({ onCambio }) {
             )}
           </tbody>
         </table>
-        <Pagination page={page} totalPages={historial.totalPages} onChange={setPage} />
+        <Pagination
+          page={page} totalPages={historial.totalPages} onChange={setPage}
+          size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={historial.totalElements}
+        />
       </div>
 
       {detalle && (

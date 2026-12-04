@@ -18,6 +18,20 @@
      navegacion principal, independiente del color de marca de cada centro). */
   --brand-sidebar: #0b1220;
   --brand-sidebar-border: #1c2740;
+
+  /* Gris de Tailwind (mismos valores que el default): tailwind.config.js lo lee de aqui para
+     poder invertirlo en modo oscuro (bloque .dark al final del archivo). */
+  --gray-50: 249 250 251;
+  --gray-100: 243 244 246;
+  --gray-200: 229 231 235;
+  --gray-300: 209 213 219;
+  --gray-400: 156 163 175;
+  --gray-500: 107 114 128;
+  --gray-600: 75 85 99;
+  --gray-700: 55 65 81;
+  --gray-800: 31 41 55;
+  --gray-900: 17 24 39;
+  --gray-950: 3 7 18;
 }
 
 @keyframes toast-in {
@@ -90,3 +104,121 @@
 @media (prefers-reduced-motion: reduce) {
   .kiosco-escaneo, .kiosco-aparecer, .kiosco-subir, .kiosco-halo, .kiosco-flotar { animation: none; }
 }
+
+/* ======================= Modo oscuro (traido de nexora-hotel) =======================
+   La clase .dark la pone ThemeContext en <html> SOLO mientras se esta dentro del portal
+   (Layout): login, kiosco, tienda en linea y Mis clases siempre se ven claros.
+   En vez de agregar dark: a cada clase, el gris se invierte por variables y aqui se ajustan
+   las superficies blancas y los "chips" de color (fondos -50/-100, textos -700...). */
+.dark {
+  /* Paleta "ink" de nexora-corporacion: fondo casi negro, tarjetas un tono arriba y texto slate. */
+  color-scheme: dark;
+  --gray-50: 16 19 31;      /* ink-850: encabezados de tabla, zonas hundidas */
+  --gray-100: 21 25 39;     /* ink-800: hover, chips neutros */
+  --gray-200: 30 35 51;     /* ink-700: bordes */
+  --gray-300: 42 48 68;     /* ink-600: bordes de inputs */
+  --gray-400: 100 116 139;  /* slate-500 */
+  --gray-500: 148 163 184;  /* slate-400 */
+  --gray-600: 170 182 200;
+  --gray-700: 203 213 225;  /* slate-300 */
+  --gray-800: 226 232 240;  /* slate-200 */
+  --gray-900: 241 245 249;  /* slate-100 */
+  --gray-950: 248 250 252;
+}
+.dark body {
+  background-color: rgb(6 7 13);
+  color: rgb(var(--gray-900));
+}
+/* Tarjetas, modales y botones secundarios (las imagenes con fondo blanco, como logos, se quedan). */
+.dark .bg-white:not(img) {
+  background-color: rgb(11 13 23);
+}
+.dark .bg-white\/80:not(img) {
+  background-color: rgb(6 7 13 / 0.8);
+}
+.dark .card { border-color: rgb(255 255 255 / 0.07); }
+.dark .shadow-sm, .dark .shadow, .dark .shadow-lg {
+  --tw-shadow-color: rgb(0 0 0 / 0.4);
+}
+.dark select option, .dark select optgroup { background-color: rgb(16 19 31); color: rgb(226 232 240); }
+/* Chips/avisos de color: fondo translucido y texto claro para que se lean sobre oscuro. */
+.dark .bg-red-50 { @apply bg-red-500/10; }
+.dark .bg-red-100 { @apply bg-red-500/20; }
+.dark .bg-red-200 { @apply bg-red-500/30; }
+.dark .text-red-600 { @apply text-red-400; }
+.dark .text-red-700, .dark .text-red-800, .dark .text-red-900 { @apply text-red-300; }
+.dark .border-red-100 { @apply border-red-500/20; }
+.dark .border-red-200 { @apply border-red-500/30; }
+.dark .border-red-300 { @apply border-red-500/40; }
+.dark .bg-orange-50 { @apply bg-orange-500/10; }
+.dark .bg-orange-100 { @apply bg-orange-500/20; }
+.dark .bg-orange-200 { @apply bg-orange-500/30; }
+.dark .text-orange-600 { @apply text-orange-400; }
+.dark .text-orange-700, .dark .text-orange-800, .dark .text-orange-900 { @apply text-orange-300; }
+.dark .border-orange-100 { @apply border-orange-500/20; }
+.dark .border-orange-200 { @apply border-orange-500/30; }
+.dark .border-orange-300 { @apply border-orange-500/40; }
+.dark .bg-amber-50 { @apply bg-amber-500/10; }
+.dark .bg-amber-100 { @apply bg-amber-500/20; }
+.dark .bg-amber-200 { @apply bg-amber-500/30; }
+.dark .text-amber-600 { @apply text-amber-400; }
+.dark .text-amber-700, .dark .text-amber-800, .dark .text-amber-900 { @apply text-amber-300; }
+.dark .border-amber-100 { @apply border-amber-500/20; }
+.dark .border-amber-200 { @apply border-amber-500/30; }
+.dark .border-amber-300 { @apply border-amber-500/40; }
+.dark .bg-yellow-50 { @apply bg-yellow-500/10; }
+.dark .bg-yellow-100 { @apply bg-yellow-500/20; }
+.dark .bg-yellow-200 { @apply bg-yellow-500/30; }
+.dark .text-yellow-600 { @apply text-yellow-400; }
+.dark .text-yellow-700, .dark .text-yellow-800, .dark .text-yellow-900 { @apply text-yellow-300; }
+.dark .border-yellow-100 { @apply border-yellow-500/20; }
+.dark .border-yellow-200 { @apply border-yellow-500/30; }
+.dark .border-yellow-300 { @apply border-yellow-500/40; }
+.dark .bg-green-50 { @apply bg-green-500/10; }
+.dark .bg-green-100 { @apply bg-green-500/20; }
+.dark .bg-green-200 { @apply bg-green-500/30; }
+.dark .text-green-600 { @apply text-green-400; }
+.dark .text-green-700, .dark .text-green-800, .dark .text-green-900 { @apply text-green-300; }
+.dark .border-green-100 { @apply border-green-500/20; }
+.dark .border-green-200 { @apply border-green-500/30; }
+.dark .border-green-300 { @apply border-green-500/40; }
+.dark .bg-emerald-50 { @apply bg-emerald-500/10; }
+.dark .bg-emerald-100 { @apply bg-emerald-500/20; }
+.dark .bg-emerald-200 { @apply bg-emerald-500/30; }
+.dark .text-emerald-600 { @apply text-emerald-400; }
+.dark .text-emerald-700, .dark .text-emerald-800, .dark .text-emerald-900 { @apply text-emerald-300; }
+.dark .border-emerald-100 { @apply border-emerald-500/20; }
+.dark .border-emerald-200 { @apply border-emerald-500/30; }
+.dark .border-emerald-300 { @apply border-emerald-500/40; }
+.dark .bg-sky-50 { @apply bg-sky-500/10; }
+.dark .bg-sky-100 { @apply bg-sky-500/20; }
+.dark .bg-sky-200 { @apply bg-sky-500/30; }
+.dark .text-sky-600 { @apply text-sky-400; }
+.dark .text-sky-700, .dark .text-sky-800, .dark .text-sky-900 { @apply text-sky-300; }
+.dark .border-sky-100 { @apply border-sky-500/20; }
+.dark .border-sky-200 { @apply border-sky-500/30; }
+.dark .border-sky-300 { @apply border-sky-500/40; }
+.dark .bg-blue-50 { @apply bg-blue-500/10; }
+.dark .bg-blue-100 { @apply bg-blue-500/20; }
+.dark .bg-blue-200 { @apply bg-blue-500/30; }
+.dark .text-blue-600 { @apply text-blue-400; }
+.dark .text-blue-700, .dark .text-blue-800, .dark .text-blue-900 { @apply text-blue-300; }
+.dark .border-blue-100 { @apply border-blue-500/20; }
+.dark .border-blue-200 { @apply border-blue-500/30; }
+.dark .border-blue-300 { @apply border-blue-500/40; }
+.dark .bg-purple-50 { @apply bg-purple-500/10; }
+.dark .bg-purple-100 { @apply bg-purple-500/20; }
+.dark .bg-purple-200 { @apply bg-purple-500/30; }
+.dark .text-purple-600 { @apply text-purple-400; }
+.dark .text-purple-700, .dark .text-purple-800, .dark .text-purple-900 { @apply text-purple-300; }
+.dark .border-purple-100 { @apply border-purple-500/20; }
+.dark .border-purple-200 { @apply border-purple-500/30; }
+.dark .border-purple-300 { @apply border-purple-500/40; }
+.dark .bg-brand-50 { @apply bg-brand-500/10; }
+.dark .bg-brand-100 { @apply bg-brand-500/20; }
+.dark .bg-brand-200 { @apply bg-brand-500/30; }
+.dark .text-brand-600 { @apply text-brand-400; }
+.dark .text-brand-700, .dark .text-brand-800, .dark .text-brand-900 { @apply text-brand-300; }
+.dark .border-brand-100 { @apply border-brand-500/20; }
+.dark .border-brand-200 { @apply border-brand-500/30; }
+.dark .border-brand-300 { @apply border-brand-500/40; }

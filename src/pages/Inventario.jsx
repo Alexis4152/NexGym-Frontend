@@ -24,6 +24,7 @@ const MAXIMO_FOTOS = 3;
 export default function Inventario() {
   const [pageData, setPageData] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
   const [q, setQ] = useState('');
   const [categoriaFiltro, setCategoriaFiltro] = useState('');
   const [soloStockBajo, setSoloStockBajo] = useState(false);
@@ -67,10 +68,10 @@ export default function Inventario() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, page, categoriaFiltro, soloStockBajo, sucursalFiltro]);
+  }, [q, page, categoriaFiltro, soloStockBajo, sucursalFiltro, size]);
 
   function load() {
-    inventarioApi.listArticulos(q, page, 20, categoriaFiltro, soloStockBajo, sucursalFiltro).then(({ data }) => setPageData(data.data));
+    inventarioApi.listArticulos(q, page, size, categoriaFiltro, soloStockBajo, sucursalFiltro).then(({ data }) => setPageData(data.data));
   }
 
   async function handleBuscarOtrasSucursales(a) {
@@ -385,7 +386,10 @@ export default function Inventario() {
             )}
           </tbody>
         </table>
-        <Pagination page={page} totalPages={pageData.totalPages} onChange={setPage} />
+        <Pagination
+          page={page} totalPages={pageData.totalPages} onChange={setPage}
+          size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={pageData.totalElements}
+        />
       </div>
 
       {modal && (

@@ -53,19 +53,20 @@ export default function Notificaciones() {
   const [tab, setTab] = useState('todas');
   const [pageData, setPageData] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
   const [ejecutando, setEjecutando] = useState(null);
   const { notify, confirmDialog } = useNotify();
   const { isSuperAdmin } = useAuth();
 
   function cargar() {
-    notificacionesApi.listNotificaciones(tab === 'no-leidas', page, 20)
+    notificacionesApi.listNotificaciones(tab === 'no-leidas', page, size)
       .then(({ data }) => setPageData(data.data));
   }
 
   useEffect(() => {
     cargar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, page]);
+  }, [tab, page, size]);
 
   async function handleLeer(n) {
     if (n.leida) return;
@@ -171,7 +172,10 @@ export default function Notificaciones() {
           <p className="py-8 text-center text-gray-400 text-sm">Sin notificaciones</p>
         )}
       </div>
-      <Pagination page={page} totalPages={pageData.totalPages} onChange={setPage} />
+      <Pagination
+        page={page} totalPages={pageData.totalPages} onChange={setPage}
+        size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={pageData.totalElements}
+      />
     </div>
   );
 }

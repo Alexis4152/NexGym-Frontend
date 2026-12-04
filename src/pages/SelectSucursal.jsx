@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as sucursalesApi from '../api/sucursales';
 import { useAuth } from '../context/AuthContext.jsx';
+import { tx } from '../i18n';
 
 // Sucursal ACTIVA (distinta de "sucursales autorizadas"): a donde entra un
 // ADMIN/OPERATIVO despues de iniciar sesion, si tiene mas de una asignada (o
@@ -29,7 +30,7 @@ export default function SelectSucursal() {
   }
 
   if (sucursales === null) {
-    return <div className="min-h-screen flex items-center justify-center text-gray-400">Cargando...</div>;
+    return <div className="min-h-screen flex items-center justify-center text-gray-400">{tx('Cargando...')}</div>;
   }
 
   if (sucursales.length === 0) {
@@ -37,11 +38,11 @@ export default function SelectSucursal() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
         <div className="card max-w-md text-center">
           <p className="text-3xl mb-3">🚫</p>
-          <h1 className="text-lg font-bold text-gray-800 mb-2">No tienes una sucursal asignada</h1>
+          <h1 className="text-lg font-bold text-gray-800 mb-2">{tx('No tienes una sucursal asignada')}</h1>
           <p className="text-sm text-gray-500 mb-4">
-            Contacta al administrador de tu centro para que te asigne al menos una sucursal.
+            {tx('Contacta al administrador de tu centro para que te asigne al menos una sucursal.')}
           </p>
-          <button className="btn-secondary" onClick={logout}>Cerrar sesion</button>
+          <button className="btn-secondary" onClick={logout}>{tx('Cerrar sesión')}</button>
         </div>
       </div>
     );
@@ -51,9 +52,9 @@ export default function SelectSucursal() {
     <div className="min-h-screen bg-gray-50 px-4 py-10">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-xl font-bold text-gray-800">¿En que sucursal vas a trabajar?</h1>
+          <h1 className="text-xl font-bold text-gray-800">{tx('¿En qué sucursal vas a trabajar?')}</h1>
           {isAdmin && (
-            <button className="btn-secondary text-sm" onClick={handleTodas}>Ver todas las sucursales</button>
+            <button className="btn-secondary text-sm" onClick={handleTodas}>{tx('Ver todas las sucursales')}</button>
           )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">

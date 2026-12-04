@@ -15,6 +15,7 @@ import MembresiaRegistradaPanel from './MembresiaRegistradaPanel.jsx';
 import CamposTelefonoAlumno, { erroresTelefonoAlumno, esMenor } from './CamposTelefonoAlumno.jsx';
 import AvisoMembresiasVigentes, { useMembresiasVigentes } from './AvisoMembresiasVigentes.jsx';
 import CampoDescuentoPlan, { errorDescuentoPlan } from './CampoDescuentoPlan.jsx';
+import { tx } from '../i18n';
 
 const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
 const fmt = (n) => `$${Number(n || 0).toFixed(2)}`;
@@ -121,15 +122,15 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
   async function handleSubmit(e) {
     e.preventDefault();
     if (!plan) {
-      notify('El plan de este apartado ya no está activo; no se puede dar de alta la membresía', 'error');
+      notify(tx('El plan de este apartado ya no está activo; no se puede dar de alta la membresía'), 'error');
       return;
     }
     if (modo === 'existente' && !alumnoSel) {
-      notify('Selecciona el alumno o cambia a "Alumno nuevo"', 'error');
+      notify(tx('Selecciona el alumno o cambia a "Alumno nuevo"'), 'error');
       return;
     }
     if (modo === 'nuevo' && !nuevo.nombre.trim()) {
-      notify('El nombre del alumno es obligatorio', 'error');
+      notify(tx('El nombre del alumno es obligatorio'), 'error');
       return;
     }
     const faltan = modo === 'nuevo' ? Object.values(erroresTelefonoAlumno(nuevo)) : [];
@@ -138,19 +139,19 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
       return;
     }
     if (vigentes.bloqueado) {
-      notify('El alumno ya tiene este plan vigente; para extenderlo usa Renovar', 'error');
+      notify(tx('El alumno ya tiene este plan vigente; para extenderlo usa Renovar'), 'error');
       return;
     }
     if (vigentes.requiereAviso && !aceptaAvisoCruce) {
-      notify('Explícale al alumno lo de los horarios y marca la casilla', 'error');
+      notify(tx('Explícale al alumno lo de los horarios y marca la casilla'), 'error');
       return;
     }
     if (requiereDisciplinas && disciplinaIds.length === 0) {
-      notify('Selecciona al menos una disciplina', 'error');
+      notify(tx('Selecciona al menos una disciplina'), 'error');
       return;
     }
     if (adicional > 0 && !corteAbierto) {
-      notify('Para cobrar en mostrador necesitas un corte de caja abierto', 'error');
+      notify(tx('Para cobrar en mostrador necesitas un corte de caja abierto'), 'error');
       return;
     }
     const errorCobro = aCredito ? errorCredito(credito, saldoTrasAnticipo, !!corteAbierto) : cobro.error;
@@ -159,14 +160,16 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
       return;
     }
     if (porTransferencia && !comprobanteMostrado) {
-      notify('Pide el comprobante de la transferencia y marca la casilla', 'error');
+      notify(tx('Pide el comprobante de la transferencia y marca la casilla'), 'error');
       return;
     }
     const nombreAlumno = modo === 'existente' ? alumnoSel.nombre : nuevo.nombre.trim();
     const ok = await confirmDialog(
-      `¿Dar de alta "${plan.nombre}" para ${nombreAlumno}${modo === 'nuevo' ? ' (alumno nuevo)' : ''}? ` +
-      `El anticipo de ${fmt(anticipo)} queda como primer pago${adicional > 0 ? ` y se cobran ${fmt(adicional)} ahora` : ''}${aCredito ? `; ${fmt(saldoTrasAnticipo - deja)} quedan a crédito` : ''}` +
-      `${cambio > 0 ? `; cambio a entregar: ${fmt(cambio)}` : ''}.`,
+      tx('¿Dar de alta "{0}" para {1}?', plan.nombre, nombreAlumno + (modo === 'nuevo' ? ' (' + tx('alumno nuevo') + ')' : '')) + ' ' +
+      tx('El anticipo de {0} queda como primer pago', fmt(anticipo)) +
+      (adicional > 0 ? ' ' + tx('y se cobran {0} ahora', fmt(adicional)) : '') +
+      (aCredito ? '; ' + tx('{0} quedan a crédito', fmt(saldoTrasAnticipo - deja)) : '') +
+      (cambio > 0 ? '; ' + tx('cambio a entregar: {0}', fmt(cambio)) : '') + '.',
     );
     if (!ok) return;
 
@@ -200,7 +203,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
         creditoMetodoAbono: deja > 0 ? credito.metodoAbono : null,
         aceptaAvisoCruce: vigentes.requiereAviso ? aceptaAvisoCruce : null,
       });
-      notify(`Membresía dada de alta para ${nombreAlumno}`, 'success');
+      notify(tx('Membresía dada de alta para {0}', nombreAlumno), 'success');
       // Alumno nuevo: se recarga para tener su codigo QR e imprimirlo.
       let alumnoNuevo = null;
       if (modo === 'nuevo' && data.data.alumnoId) {
@@ -214,7 +217,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
     } catch (err) {
       const datos = err.response?.data?.data;
       const primerError = datos && typeof datos === 'object' && !Array.isArray(datos) ? Object.values(datos)[0] : null;
-      notify(primerError || err.response?.data?.message || 'No se pudo dar de alta la membresía', 'error');
+      notify(primerError || err.response?.data?.message || tx('No se pudo dar de alta la membresía'), 'error');
     } finally {
       setEnviando(false);
     }
@@ -223,7 +226,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
   if (resultado) {
     const terminar = () => onConvertido(resultado.apartado);
     return (
-      <Modal title={`Apartado #${apartado.id} — listo`} onClose={terminar}>
+      <Modal title={tx('Apartado #{0} — listo', apartado.id)} onClose={terminar}>
         <MembresiaRegistradaPanel
           membresiaId={resultado.apartado.membresiaId}
           alumnoNuevo={resultado.alumnoNuevo}
@@ -235,20 +238,20 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
   }
 
   return (
-    <Modal title={`Dar de alta membresía — apartado #${apartado.id}`} onClose={onClose} wide>
+    <Modal title={tx('Dar de alta membresía — apartado #{0}', apartado.id)} onClose={onClose} wide>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm">
           <p className="font-medium text-gray-800">{apartado.clienteNombre}</p>
           <p className="text-xs text-gray-500">{apartado.clienteTelefono} · {apartado.clienteEmail}</p>
           {apartado.avisoCruceAceptadoEn && (
-            <p className="text-xs text-amber-700 mt-1">⚠️ Al apartar en línea aceptó el aviso: ya tenía otra membresía, debe validar que los horarios no se crucen.</p>
+            <p className="text-xs text-amber-700 mt-1">⚠️ {tx('Al apartar en línea aceptó el aviso: ya tenía otra membresía, debe validar que los horarios no se crucen.')}</p>
           )}
           <p className="text-xs text-gray-500 mt-1">
-            Plan <strong>{apartado.planNombre}</strong> · anticipo pagado {porTransferencia ? 'por transferencia' : 'con tarjeta'}: <strong>{fmt(anticipo)}</strong>
+            {tx('Plan')} <strong>{apartado.planNombre}</strong> · {porTransferencia ? tx('anticipo pagado por transferencia') : tx('anticipo pagado con tarjeta')}: <strong>{fmt(anticipo)}</strong>
           </p>
           {plan && <p className="text-xs text-gray-400 mt-1">{describirPlan(plan)}</p>}
           {plan === null && coincidencias !== null && (
-            <p className="text-xs text-red-600 mt-1">⚠️ Este plan ya no está activo: no se puede dar de alta la membresía. Cancela el apartado o reactiva el plan.</p>
+            <p className="text-xs text-red-600 mt-1">⚠️ {tx('Este plan ya no está activo: no se puede dar de alta la membresía. Cancela el apartado o reactiva el plan.')}</p>
           )}
         </div>
 
@@ -257,11 +260,11 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
           <div className="flex gap-4 border-b border-gray-200 mb-3 text-sm">
             <button type="button" onClick={() => setModo('existente')}
               className={'pb-2 ' + (modo === 'existente' ? 'border-b-2 border-brand-600 text-brand-700 font-medium' : 'text-gray-500')}>
-              Alumno existente
+              {tx('Alumno existente')}
             </button>
             <button type="button" onClick={() => setModo('nuevo')}
               className={'pb-2 ' + (modo === 'nuevo' ? 'border-b-2 border-brand-600 text-brand-700 font-medium' : 'text-gray-500')}>
-              + Alumno nuevo
+              + {tx('Alumno nuevo')}
             </button>
           </div>
 
@@ -273,7 +276,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
                     <span className="font-medium text-brand-800">{alumnoSel.nombre}</span>
                     <span className="text-xs text-brand-600 block">{[alumnoSel.telefono, alumnoSel.email].filter(Boolean).join(' · ')}</span>
                   </span>
-                  <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setAlumnoSel(null)}>Cambiar</button>
+                  <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setAlumnoSel(null)}>{tx('Cambiar')}</button>
                 </div>
               ) : null}
               {alumnoSel ? (
@@ -282,24 +285,24 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
               ) : (
                 <>
                   {coincidencias === null ? (
-                    <p className="text-xs text-gray-400">Buscando alumnos que coincidan...</p>
+                    <p className="text-xs text-gray-400">{tx('Buscando alumnos que coincidan...')}</p>
                   ) : coincidencias.length > 0 && (
                     <div>
-                      <p className="text-xs font-medium text-gray-600 mb-1">Posibles coincidencias (mismo correo, teléfono o nombre):</p>
+                      <p className="text-xs font-medium text-gray-600 mb-1">{tx('Posibles coincidencias (mismo correo, teléfono o nombre):')}</p>
                       <div className="border border-gray-200 rounded-lg divide-y divide-gray-100">
                         {coincidencias.map((a) => (
                           <button type="button" key={a.id} onClick={() => elegirAlumno(a)}
                             className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-50">
                             <span className="font-medium text-gray-800">{a.nombre}</span>
-                            <span className="text-xs text-gray-500 block">{[a.telefono, a.email].filter(Boolean).join(' · ') || 'Sin contacto'}</span>
+                            <span className="text-xs text-gray-500 block">{[a.telefono, a.email].filter(Boolean).join(' · ') || tx('Sin contacto')}</span>
                           </button>
                         ))}
                       </div>
                     </div>
                   )}
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Buscar otro alumno por nombre</label>
-                    <input className="input" placeholder="🔍 Nombre del alumno..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{tx('Buscar otro alumno por nombre')}</label>
+                    <input className="input" placeholder={'🔍 ' + tx('Nombre del alumno...')} value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
                     {resultados.length > 0 && (
                       <div className="border border-gray-200 rounded-lg mt-1 max-h-40 overflow-y-auto">
                         {resultados.map((a) => (
@@ -317,21 +320,21 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Nombre completo *</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{tx('Nombre completo')} *</label>
                 <input maxLength={150} className="input" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
               </div>
               <div className="sm:col-span-2">
                 <CamposTelefonoAlumno valor={nuevo} onChange={(c) => setNuevo((n) => ({ ...n, ...c }))} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Correo</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{tx('Correo')}</label>
                 <input maxLength={150} className="input" type="email" value={nuevo.email} onChange={(e) => setNuevo({ ...nuevo, email: e.target.value })} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Fecha de nacimiento</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{tx('Fecha de nacimiento')}</label>
                 <input className="input" type="date" value={nuevo.fechaNacimiento} onChange={(e) => setNuevo({ ...nuevo, fechaNacimiento: e.target.value, ...(e.target.value ? { menorDeEdad: esMenor(e.target.value), ...(esMenor(e.target.value) ? {} : { tutorNombre: '', telefonoCompartido: false }) } : {}) })} />
               </div>
-              <p className="sm:col-span-2 text-xs text-gray-400">Se precargaron los datos que dejó el cliente al apartar; corrígelos si hace falta. Al registrarlo se le envía su QR por correo.</p>
+              <p className="sm:col-span-2 text-xs text-gray-400">{tx('Se precargaron los datos que dejó el cliente al apartar; corrígelos si hace falta. Al registrarlo se le envía su QR por correo.')}</p>
             </div>
           )}
         </div>
@@ -339,7 +342,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
         {/* 2. Membresia */}
         {requiereDisciplinas && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Disciplinas (máx. {maxDisciplinas})</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{tx('Disciplinas (máx. {0})', maxDisciplinas)}</label>
             <div className="flex flex-wrap gap-2">
               {disciplinas.filter((d) => plan.disciplinaIds.includes(d.id)).map((d) => (
                 <button type="button" key={d.id} onClick={() => toggleDisciplina(d.id)}
@@ -361,39 +364,39 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
         <CampoDescuentoPlan plan={plan} value={descuento} onChange={setDescuento} />
 
         <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm space-y-1">
-          <div className="flex justify-between"><span>Total de la membresía</span><span>{fmt(total)}</span></div>
-          <div className="flex justify-between text-emerald-700"><span>Anticipo ya pagado ({porTransferencia ? 'transferencia' : 'tarjeta'})</span><span>− {fmt(anticipo)}</span></div>
-          {adicional > 0 && <div className="flex justify-between text-emerald-700"><span>Pago en mostrador</span><span>− {fmt(adicional)}</span></div>}
-          {aCredito && <div className="flex justify-between text-amber-700"><span>A crédito (en su cuenta)</span><span>− {fmt(saldoTrasAnticipo - deja)}</span></div>}
-          <div className="flex justify-between font-semibold border-t border-gray-200 pt-1"><span>Saldo pendiente</span><span>{fmt(saldoFinal)}</span></div>
+          <div className="flex justify-between"><span>{tx('Total de la membresía')}</span><span>{fmt(total)}</span></div>
+          <div className="flex justify-between text-emerald-700"><span>{tx('Anticipo ya pagado')} ({porTransferencia ? tx('transferencia') : tx('tarjeta')})</span><span>− {fmt(anticipo)}</span></div>
+          {adicional > 0 && <div className="flex justify-between text-emerald-700"><span>{tx('Pago en mostrador')}</span><span>− {fmt(adicional)}</span></div>}
+          {aCredito && <div className="flex justify-between text-amber-700"><span>{tx('A crédito (en su cuenta)')}</span><span>− {fmt(saldoTrasAnticipo - deja)}</span></div>}
+          <div className="flex justify-between font-semibold border-t border-gray-200 pt-1"><span>{tx('Saldo pendiente')}</span><span>{fmt(saldoFinal)}</span></div>
         </div>
 
         <CamposCobro key={modo} total={saldoTrasAnticipo} monto={pagoAdicional} metodoPago={metodoPago} opcional conCredito={modo === 'existente'}
           onChange={(v) => { if (v.metodoPago !== metodoPago) setCredito(CREDITO_VACIO); setPagoAdicional(v.monto); setMetodoPago(v.metodoPago); }}>
           {alumnoSel
             ? <PanelCreditoPos total={saldoTrasAnticipo} valor={credito} onChange={setCredito} corteAbierto={!!corteAbierto}
-                alumnoFijo={{ id: alumnoSel.id, nombre: alumnoSel.nombre }} concepto="membresía" />
-            : <p className="text-sm text-amber-700">Primero elige al alumno.</p>}
+                alumnoFijo={{ id: alumnoSel.id, nombre: alumnoSel.nombre }} concepto={tx('membresía')} />
+            : <p className="text-sm text-amber-700">{tx('Primero elige al alumno.')}</p>}
         </CamposCobro>
         {porTransferencia && (
           <label className="flex items-start gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 cursor-pointer">
             <input type="checkbox" className="mt-0.5 w-5 h-5 shrink-0" checked={comprobanteMostrado} onChange={(e) => setComprobanteMostrado(e.target.checked)} />
-            <span>El cliente <strong>me mostró el comprobante</strong> de la transferencia de {fmt(anticipo)}</span>
+            <span>{tx('El cliente me mostró el comprobante de la transferencia de {0}', fmt(anticipo))}</span>
           </label>
         )}
         {adicional > 0 && !aCredito && !corteAbierto && (
           <p className="text-xs text-red-600">
-            ⚠️ Para cobrar en mostrador necesitas <Link to="/cortes-caja" className="underline">abrir un corte de caja</Link>. Sin cobro adicional no hace falta.
+            ⚠️ {tx('Para cobrar en mostrador necesitas')} <Link to="/cortes-caja" className="underline">{tx('abrir un corte de caja')}</Link>. {tx('Sin cobro adicional no hace falta.')}
           </p>
         )}
         {plan && !plan.permiteAbonos && saldoFinal > 0 && (
-          <p className="text-xs text-amber-700">Este plan no permite abonos: el resto ({fmt(saldoTrasAnticipo)}) tendrá que liquidarse en un solo pago.</p>
+          <p className="text-xs text-amber-700">{tx('Este plan no permite abonos: el resto ({0}) tendrá que liquidarse en un solo pago.', fmt(saldoTrasAnticipo))}</p>
         )}
 
         <div className="flex gap-2">
-          <button type="button" className="btn-secondary flex-1" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn-secondary flex-1" onClick={onClose}>{tx('Cancelar')}</button>
           <button className="btn-primary flex-1" disabled={enviando || !plan || vigentes.bloqueado || (porTransferencia && !comprobanteMostrado) || (aCredito && (!credito.cuenta || !!credito.cuenta.bloqueo)) || !!errorDescuentoPlan(plan, descuento) || (vigentes.requiereAviso && !aceptaAvisoCruce)}>
-            {enviando ? 'Dando de alta...' : 'Dar de alta membresía'}
+            {enviando ? tx('Dando de alta...') : tx('Dar de alta membresía')}
           </button>
         </div>
       </form>

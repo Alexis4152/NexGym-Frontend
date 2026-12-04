@@ -1,4 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom';
+import { tx } from '../i18n';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function PrivateRoute({ children, section, adminOnly, superAdminOnly }) {
@@ -9,7 +10,7 @@ export default function PrivateRoute({ children, section, adminOnly, superAdminO
   const { pathname } = useLocation();
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center text-gray-400">Cargando...</div>;
+    return <div className="min-h-screen flex items-center justify-center text-gray-400">{tx('Cargando...')}</div>;
   }
   if (!user) return <Navigate to="/login" replace />;
   if (user.mustChangePassword) {

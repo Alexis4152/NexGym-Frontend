@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import * as centrosApi from '../api/centros';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotify } from '../context/NotifyContext.jsx';
-import { applyBrandColor } from '../utils/theme';
+import { applyBrandColor, brandPreview, COLOR_NEXORA, isValidHex } from '../utils/theme';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 import DomicilioForm, { domicilioDesde, validarDomicilio, erroresDomicilioDelServidor } from '../components/DomicilioForm.jsx';
 import DiasInhabilesCentro from '../components/DiasInhabilesCentro.jsx';
@@ -14,6 +14,7 @@ const conDomicilio = (c) => ({ ...c, domicilio: domicilioDesde(c.domicilio), dir
 
 const PESTANAS = [
   { id: 'general', label: '🏢 General' },
+  { id: 'apariencia', label: '🎨 Apariencia' },
   { id: 'tienda', label: '🛍️ Tienda en línea' },
   { id: 'pagos', label: '🏦 Pagos en línea' },
   { id: 'creditos', label: '📒 Créditos' },
@@ -154,10 +155,6 @@ export default function CentroInfo() {
           )}
           <DomicilioForm value={form.domicilio} errors={domicilioErrors}
             onChange={(d) => setForm((f) => ({ ...f, domicilio: d }))} />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Color de marca</label>
-          <input type="color" className="input h-10" value={form.colorPrimario || '#1c6690'} onChange={(e) => setForm({ ...form, colorPrimario: e.target.value })} />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Logo</label>
@@ -395,9 +392,89 @@ export default function CentroInfo() {
           </p>
         </div>
         </div>}
+        {tab === 'apariencia' && (
+          <Apariencia color={form.colorPrimario} nombre={form.nombre}
+            onChange={(c) => setForm((f) => ({ ...f, colorPrimario: c }))} />
+        )}
         <button className="btn-primary w-full mt-2">Guardar cambios</button>
       </form>
       {tab === 'operacion' && <DiasInhabilesCentro centroId={centroId} />}
+    </div>
+  );
+}
+
+/**
+ * Pestaña "Apariencia" (homologada con DemoPV, pages/Appearance.jsx): color de marca del centro,
+ * que se usa en botones, menú activo y el fondo del menú lateral para todos sus usuarios, y en
+ * sus pantallas públicas (kiosco, tienda en línea, Mis clases). Se guarda con el resto de la
+ * configuración ("Guardar cambios"); la vista previa muestra cómo quedará antes de guardar.
+ */
+function Apariencia({ color, nombre, onChange }) {
+  const valor = isValidHex(color) ? color.toLowerCase() : COLOR_NEXORA;
+  const [texto, setTexto] = useState(valor);
+  useEffect(() => { setTexto(valor); }, [valor]);
+  const { ramp, fondo, borde } = brandPreview(valor);
+  const rgb = (k) => `rgb(${ramp[k].split(' ').join(',')})`;
+
+  function escribir(v) {
+    const limpio = (v.startsWith('#') ? v : `#${v}`).trim();
+    setTexto(limpio);
+    if (isValidHex(limpio)) onChange(limpio.toLowerCase());
+  }
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="font-semibold text-gray-800">Apariencia</h2>
+        <p className="text-sm text-gray-500">
+          Elige el color de marca de <span className="font-medium">{nombre}</span>. Se usa en botones, menú activo y el fondo
+          del menú lateral de todos los usuarios del centro, y en sus pantallas públicas (kiosco, tienda en línea, Mis clases).
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <input type="color" value={valor} onChange={(e) => onChange(e.target.value.toLowerCase())}
+          className="w-16 h-16 rounded-lg border border-gray-200 cursor-pointer" aria-label="Color de marca" />
+        <div>
+          <label htmlFor="color-hex" className="block text-sm font-medium text-gray-700">Color del centro</label>
+          <input id="color-hex" className="input !w-32 font-mono mt-1" value={texto} maxLength={7}
+            onChange={(e) => escribir(e.target.value)} />
+          {!isValidHex(texto) && <p className="text-xs text-red-600 mt-1">Usa el formato #RRGGBB</p>}
+        </div>
+        {valor !== COLOR_NEXORA && (
+          <button type="button" className="btn-secondary text-sm" onClick={() => onChange(COLOR_NEXORA)}>
+            Usar color por defecto
+          </button>
+        )}
+      </div>
+
+      <div>
+        <p className="text-xs text-gray-500 mb-2">Paleta generada</p>
+        <div className="flex rounded-lg overflow-hidden border border-gray-200">
+          {Object.keys(ramp).map((k) => (
+            <div key={k} className="flex-1 h-10" style={{ backgroundColor: rgb(k) }} title={k} />
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="text-xs text-gray-500 mb-2">Vista previa</p>
+        <div className="flex rounded-xl overflow-hidden border border-gray-200 h-40">
+          <div className="w-44 p-3 space-y-1.5" style={{ backgroundColor: fondo, borderRight: `1px solid ${borde}` }}>
+            <div className="h-2.5 w-20 rounded mb-3" style={{ backgroundColor: borde }} />
+            <div className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-white" style={{ backgroundColor: rgb(600) }}>Opción activa</div>
+            <div className="px-2.5 py-1.5 text-xs text-gray-400">Otra opción</div>
+            <div className="px-2.5 py-1.5 text-xs text-gray-400">Otra opción</div>
+          </div>
+          <div className="flex-1 bg-gray-50 p-4 space-y-3">
+            <div className="flex gap-2 flex-wrap">
+              <span className="rounded-lg px-3 py-1.5 text-xs font-medium text-white" style={{ backgroundColor: rgb(600) }}>Botón principal</span>
+              <span className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: rgb(50), color: rgb(700) }}>Etiqueta</span>
+            </div>
+            <p className="text-xs" style={{ color: rgb(700) }}>Texto resaltado</p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

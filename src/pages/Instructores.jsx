@@ -20,6 +20,7 @@ const MAX_DOCUMENTO_BYTES = 5 * 1024 * 1024;
 export default function Instructores() {
   const [pageData, setPageData] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
   const [q, setQ] = useState('');
   const [disciplinas, setDisciplinas] = useState([]);
   const [sucursales, setSucursales] = useState([]);
@@ -40,10 +41,10 @@ export default function Instructores() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, page]);
+  }, [q, page, size]);
 
   function load() {
-    instructoresApi.listInstructores(q, page, 20).then(({ data }) => setPageData(data.data));
+    instructoresApi.listInstructores(q, page, size).then(({ data }) => setPageData(data.data));
   }
 
   function loadDocumentos(instructorId) {
@@ -247,7 +248,10 @@ export default function Instructores() {
             )}
           </tbody>
         </table>
-        <Pagination page={page} totalPages={pageData.totalPages} onChange={setPage} />
+        <Pagination
+          page={page} totalPages={pageData.totalPages} onChange={setPage}
+          size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={pageData.totalElements}
+        />
       </div>
 
       {modal && (

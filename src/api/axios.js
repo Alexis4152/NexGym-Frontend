@@ -40,6 +40,19 @@ api.interceptors.response.use(
     const { config, response } = error;
     const isAuthEndpoint = config?.url?.includes('/auth/login') || config?.url?.includes('/auth/refresh');
 
+    // Ventana de mantenimiento en curso (503 con data.mantenimiento): se cierra la sesion y se
+    // manda al login, que muestra la pantalla de mantenimiento. En el propio login no: ahi el
+    // formulario de /login?admin muestra el mensaje como cualquier otro error.
+    if (response?.status === 503 && response.data?.data?.mantenimiento && !config?.url?.includes('/auth/login')) {
+      localStorage.removeItem('nexorasport_token');
+      localStorage.removeItem('nexorasport_user');
+      if (!loggedOut && window.location.pathname !== '/login') {
+        loggedOut = true;
+        window.location.href = '/login';
+      }
+      return Promise.reject(error);
+    }
+
     if (esRechazoDeSucursalActiva(response) && !sucursalInvalidada) {
       sucursalInvalidada = true;
       localStorage.removeItem('nexorasport_acting_sucursal');

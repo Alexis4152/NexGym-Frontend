@@ -9,6 +9,7 @@ import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { printVentaTicket } from '../utils/printer';
+import { LOCALE, tx } from '../i18n';
 
 // El Dueno/SUPER_ADMIN ve la pantalla "en vivo": se refresca sola cada 20s sin que tenga
 // que recargar, igual que un panel de monitoreo -- el resto de roles ya ve una lista fija
@@ -16,10 +17,10 @@ import { printVentaTicket } from '../utils/printer';
 const INTERVALO_EN_VIVO_MS = 20_000;
 
 const METODOS_PAGO = [
-  { value: 'EFECTIVO', label: 'Efectivo' },
-  { value: 'TARJETA', label: 'Tarjeta' },
-  { value: 'TRANSFERENCIA', label: 'Transferencia' },
-  { value: 'OTRO', label: 'Otro' },
+  { value: 'EFECTIVO', label: tx('Efectivo') },
+  { value: 'TARJETA', label: tx('Tarjeta') },
+  { value: 'TRANSFERENCIA', label: tx('Transferencia') },
+  { value: 'OTRO', label: tx('Otro') },
 ];
 const ESTADO_COLOR = {
   COMPLETADA: 'bg-emerald-100 text-emerald-700',
@@ -92,69 +93,69 @@ export default function Ventas() {
   }
 
   async function cancelar(v) {
-    const ok = await confirmDialog(`Cancelar la venta #${v.id}? Esto repone el inventario y anula el movimiento de caja.`, { danger: true });
+    const ok = await confirmDialog(tx('¿Cancelar la venta #{0}? Esto repone el inventario y anula el movimiento de caja.', v.id), { danger: true });
     if (!ok) return;
     try {
       await ventasApi.cancelarVenta(v.id);
-      notify('Venta cancelada', 'success');
+      notify(tx('Venta cancelada'), 'success');
       load();
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo cancelar', 'error');
+      notify(err.response?.data?.message || tx('No se pudo cancelar'), 'error');
     }
   }
 
   return (
     <div>
       <div className="flex items-center gap-2 mb-4">
-        <h1 className="text-xl font-bold text-gray-800">Ventas</h1>
+        <h1 className="text-xl font-bold text-gray-800">{tx('Ventas')}</h1>
         {veTodasLasSucursales && (
           <span className="flex items-center gap-1 text-xs text-emerald-600 font-medium">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> En vivo
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> {tx('En vivo')}
           </span>
         )}
       </div>
 
       <div className="flex flex-wrap gap-3 items-end mb-4">
         <div>
-          <label className="text-xs font-medium text-gray-600 block mb-1">Desde</label>
+          <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Desde')}</label>
           <input type="date" className="input" value={filtros.desde} onChange={(e) => actualizarFiltro('desde', e.target.value)} />
         </div>
         <div>
-          <label className="text-xs font-medium text-gray-600 block mb-1">Hasta</label>
+          <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Hasta')}</label>
           <input type="date" className="input" value={filtros.hasta} onChange={(e) => actualizarFiltro('hasta', e.target.value)} />
         </div>
         <div>
-          <label className="text-xs font-medium text-gray-600 block mb-1">Cliente</label>
-          <input className="input" placeholder="Nombre del cliente" value={filtros.cliente} onChange={(e) => actualizarFiltro('cliente', e.target.value)} />
+          <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Cliente')}</label>
+          <input className="input" placeholder={tx('Nombre del cliente')} value={filtros.cliente} onChange={(e) => actualizarFiltro('cliente', e.target.value)} />
         </div>
         <div>
-          <label className="text-xs font-medium text-gray-600 block mb-1">Metodo</label>
+          <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Método')}</label>
           <select className="input" value={filtros.metodoPago} onChange={(e) => actualizarFiltro('metodoPago', e.target.value)}>
-            <option value="">Todos</option>
+            <option value="">{tx('Todos')}</option>
             {METODOS_PAGO.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
         </div>
         <div>
-          <label className="text-xs font-medium text-gray-600 block mb-1">Estado</label>
+          <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Estado')}</label>
           <select className="input" value={filtros.estado} onChange={(e) => actualizarFiltro('estado', e.target.value)}>
-            <option value="">Todos</option>
-            <option value="COMPLETADA">Completada</option>
-            <option value="CANCELADA">Cancelada</option>
+            <option value="">{tx('Todos')}</option>
+            <option value="COMPLETADA">{tx('Completada')}</option>
+            <option value="CANCELADA">{tx('Cancelada')}</option>
           </select>
         </div>
         {veTodasLasSucursales && (
           <>
             <div>
-              <label className="text-xs font-medium text-gray-600 block mb-1">Sucursal</label>
+              <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Sucursal')}</label>
               <select className="input" value={filtros.sucursalId} onChange={(e) => actualizarFiltro('sucursalId', e.target.value)}>
-                <option value="">Todas</option>
+                <option value="">{tx('Todas')}</option>
                 {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-600 block mb-1">Vendedor</label>
+              <label className="text-xs font-medium text-gray-600 block mb-1">{tx('Vendedor')}</label>
               <select className="input" value={filtros.usuarioId} onChange={(e) => actualizarFiltro('usuarioId', e.target.value)}>
-                <option value="">Todos</option>
+                <option value="">{tx('Todos')}</option>
                 {vendedores.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
               </select>
             </div>
@@ -162,7 +163,7 @@ export default function Ventas() {
         )}
         {hayFiltros && (
           <button type="button" className="btn-secondary text-sm" onClick={() => { setPage(0); setFiltros(emptyFiltros); }}>
-            Limpiar filtros
+            {tx('Limpiar filtros')}
           </button>
         )}
       </div>
@@ -172,13 +173,13 @@ export default function Ventas() {
           <thead>
             <tr className="text-left text-gray-500 border-b border-gray-100">
               <th className="py-2">#</th>
-              <th>Fecha</th>
-              {veTodasLasSucursales && <th>Sucursal</th>}
-              <th>Cliente</th>
-              <th>Vendedor</th>
-              <th>Metodo</th>
-              <th>Total</th>
-              <th>Estado</th>
+              <th>{tx('Fecha')}</th>
+              {veTodasLasSucursales && <th>{tx('Sucursal')}</th>}
+              <th>{tx('Cliente')}</th>
+              <th>{tx('Vendedor')}</th>
+              <th>{tx('Método')}</th>
+              <th>{tx('Total')}</th>
+              <th>{tx('Estado')}</th>
               <th></th>
             </tr>
           </thead>
@@ -186,26 +187,26 @@ export default function Ventas() {
             {pageData.content.map((v) => (
               <tr key={v.id} className="border-b border-gray-50">
                 <td className="py-2 font-medium text-gray-800">#{v.id}</td>
-                <td className="text-gray-500">{new Date(v.createdAt).toLocaleString()}</td>
+                <td className="text-gray-500">{new Date(v.createdAt).toLocaleString(LOCALE)}</td>
                 {veTodasLasSucursales && <td className="text-gray-600">{v.sucursalNombre || '-'}</td>}
-                <td className="text-gray-600">{v.clienteNombre || 'Publico general'}</td>
+                <td className="text-gray-600">{v.clienteNombre || tx('Público general')}</td>
                 <td className="text-gray-600">{v.usuarioNombre}</td>
-                <td className="text-gray-600">{v.metodoPago}</td>
+                <td className="text-gray-600">{tx(v.metodoPago)}</td>
                 <td className="text-gray-600">${Number(v.total).toFixed(2)}</td>
-                <td><span className={'px-2 py-0.5 rounded-full text-xs ' + (ESTADO_COLOR[v.estado] || 'bg-gray-100 text-gray-600')}>{v.estado}</span></td>
+                <td><span className={'px-2 py-0.5 rounded-full text-xs ' + (ESTADO_COLOR[v.estado] || 'bg-gray-100 text-gray-600')}>{tx(v.estado)}</span></td>
                 <td className="text-right">
                   <div className="inline-flex gap-1.5 justify-end">
-                    <IconButton icon={EyeIcon} label="Ver detalle" variant="primary" onClick={() => verDetalle(v)} />
-                    <IconButton icon={PrinterIcon} label="Reimprimir ticket" onClick={() => reimprimir(v.id)} />
+                    <IconButton icon={EyeIcon} label={tx('Ver detalle')} variant="primary" onClick={() => verDetalle(v)} />
+                    <IconButton icon={PrinterIcon} label={tx('Reimprimir ticket')} onClick={() => reimprimir(v.id)} />
                     {v.estado === 'COMPLETADA' && hasPermiso('VENTAS_CANCELAR') && (
-                      <IconButton icon={XCircleIcon} label="Cancelar venta" variant="danger" onClick={() => cancelar(v)} />
+                      <IconButton icon={XCircleIcon} label={tx('Cancelar venta')} variant="danger" onClick={() => cancelar(v)} />
                     )}
                   </div>
                 </td>
               </tr>
             ))}
             {pageData.content.length === 0 && (
-              <tr><td colSpan={veTodasLasSucursales ? 9 : 8} className="py-6 text-center text-gray-400">Sin ventas</td></tr>
+              <tr><td colSpan={veTodasLasSucursales ? 9 : 8} className="py-6 text-center text-gray-400">{tx('Sin ventas')}</td></tr>
             )}
           </tbody>
         </table>
@@ -216,23 +217,23 @@ export default function Ventas() {
       </div>
 
       {modalDetalle && (
-        <Modal title={`Venta #${modalDetalle.id}`} onClose={() => setModalDetalle(null)} wide>
+        <Modal title={tx('Venta #{0}', modalDetalle.id)} onClose={() => setModalDetalle(null)} wide>
           <div className="text-sm space-y-1 mb-3">
-            <div className="flex justify-between"><span>Cliente</span><span>{modalDetalle.clienteNombre || 'Publico general'}</span></div>
-            {modalDetalle.clienteEmail && <div className="flex justify-between"><span>Correo</span><span>{modalDetalle.clienteEmail}</span></div>}
-            <div className="flex justify-between"><span>Vendedor</span><span>{modalDetalle.usuarioNombre}</span></div>
+            <div className="flex justify-between"><span>{tx('Cliente')}</span><span>{modalDetalle.clienteNombre || tx('Público general')}</span></div>
+            {modalDetalle.clienteEmail && <div className="flex justify-between"><span>{tx('Correo')}</span><span>{modalDetalle.clienteEmail}</span></div>}
+            <div className="flex justify-between"><span>{tx('Vendedor')}</span><span>{modalDetalle.usuarioNombre}</span></div>
             {modalDetalle.sucursalNombre && (
-              <div className="flex justify-between"><span>Sucursal</span><span>{modalDetalle.sucursalNombre}</span></div>
+              <div className="flex justify-between"><span>{tx('Sucursal')}</span><span>{modalDetalle.sucursalNombre}</span></div>
             )}
-            <div className="flex justify-between"><span>Metodo de pago</span><span>{modalDetalle.metodoPago}</span></div>
-            <div className="flex justify-between"><span>Estado</span><span className={'px-2 py-0.5 rounded-full text-xs ' + (ESTADO_COLOR[modalDetalle.estado] || 'bg-gray-100 text-gray-600')}>{modalDetalle.estado}</span></div>
-            <div className="flex justify-between"><span>Fecha</span><span>{new Date(modalDetalle.createdAt).toLocaleString()}</span></div>
+            <div className="flex justify-between"><span>{tx('Método de pago')}</span><span>{tx(modalDetalle.metodoPago)}</span></div>
+            <div className="flex justify-between"><span>{tx('Estado')}</span><span className={'px-2 py-0.5 rounded-full text-xs ' + (ESTADO_COLOR[modalDetalle.estado] || 'bg-gray-100 text-gray-600')}>{tx(modalDetalle.estado)}</span></div>
+            <div className="flex justify-between"><span>{tx('Fecha')}</span><span>{new Date(modalDetalle.createdAt).toLocaleString(LOCALE)}</span></div>
             {modalDetalle.notas && <p className="italic text-gray-500">{modalDetalle.notas}</p>}
           </div>
           <table className="w-full text-sm mb-2">
             <thead>
               <tr className="text-left text-gray-500 border-b border-gray-100">
-                <th className="py-1">Articulo</th><th>Cant.</th><th>Precio</th><th>Subtotal</th>
+                <th className="py-1">{tx('Artículo')}</th><th>{tx('Cant.')}</th><th>{tx('Precio')}</th><th>{tx('Subtotal')}</th>
               </tr>
             </thead>
             <tbody>
@@ -247,10 +248,10 @@ export default function Ventas() {
             </tbody>
           </table>
           <div className="text-sm space-y-1">
-            <div className="flex justify-between"><span>Subtotal</span><span>${Number(modalDetalle.subtotal).toFixed(2)}</span></div>
-            {Number(modalDetalle.descuento) > 0 && <div className="flex justify-between"><span>Descuento</span><span>-${Number(modalDetalle.descuento).toFixed(2)}</span></div>}
-            {Number(modalDetalle.impuesto) > 0 && <div className="flex justify-between"><span>Impuesto</span><span>${Number(modalDetalle.impuesto).toFixed(2)}</span></div>}
-            <p className="text-right font-semibold text-gray-800">Total: ${Number(modalDetalle.total).toFixed(2)}</p>
+            <div className="flex justify-between"><span>{tx('Subtotal')}</span><span>${Number(modalDetalle.subtotal).toFixed(2)}</span></div>
+            {Number(modalDetalle.descuento) > 0 && <div className="flex justify-between"><span>{tx('Descuento')}</span><span>-${Number(modalDetalle.descuento).toFixed(2)}</span></div>}
+            {Number(modalDetalle.impuesto) > 0 && <div className="flex justify-between"><span>{tx('Impuesto')}</span><span>${Number(modalDetalle.impuesto).toFixed(2)}</span></div>}
+            <p className="text-right font-semibold text-gray-800">{tx('Total')}: ${Number(modalDetalle.total).toFixed(2)}</p>
           </div>
         </Modal>
       )}

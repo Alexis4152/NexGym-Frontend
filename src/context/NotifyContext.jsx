@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { tx } from '../i18n';
 
 const NotifyContext = createContext(null);
 
@@ -18,8 +19,8 @@ export function NotifyProvider({ children }) {
       setConfirmState({
         title: opts.title || null,
         message,
-        confirmLabel: opts.confirmLabel || 'Confirmar',
-        cancelLabel: opts.cancelLabel || 'Cancelar',
+        confirmLabel: opts.confirmLabel || tx('Confirmar'),
+        cancelLabel: opts.cancelLabel || tx('Cancelar'),
         danger: !!opts.danger,
         resolve,
       });
@@ -41,7 +42,7 @@ export function NotifyProvider({ children }) {
             key={t.id}
             className={
               'rounded-lg shadow-lg px-4 py-3 text-sm text-white ' +
-              (t.type === 'error' ? 'bg-red-600' : t.type === 'success' ? 'bg-emerald-600' : 'bg-gray-800')
+              (t.type === 'error' ? 'bg-red-600' : t.type === 'success' ? 'bg-emerald-600' : 'bg-slate-800')
             }
           >
             {t.message}

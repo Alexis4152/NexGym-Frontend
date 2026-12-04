@@ -1,3 +1,4 @@
+import { tx } from '../i18n';
 // Espejo de TopeDescuento (backend): topes de descuento por plan/articulo que fija el dueño.
 // Tope en monto (por pieza) y en % del importe; si estan los dos manda el mas restrictivo,
 // si no hay ninguno no se puede descontar. El backend valida de nuevo al guardar.
@@ -23,18 +24,18 @@ export function tieneTope(maxMonto, maxPorcentaje) {
 /** "hasta $50 o 10%" / "sin descuento". `porPieza` agrega "por pieza" al monto. */
 export function textoTope(maxMonto, maxPorcentaje, porPieza = false) {
   const partes = [];
-  if (num(maxMonto) !== null) partes.push(`$${Number(maxMonto).toFixed(2)}${porPieza ? ' por pieza' : ''}`);
+  if (num(maxMonto) !== null) partes.push(`$${Number(maxMonto).toFixed(2)}${porPieza ? ' ' + tx('por pieza') : ''}`);
   if (num(maxPorcentaje) !== null) partes.push(`${Number(maxPorcentaje)}%`);
-  return partes.length ? `hasta ${partes.join(' o ')}` : 'sin descuento';
+  return partes.length ? tx('hasta {0}', partes.join(' ' + tx('o') + ' ')) : tx('sin descuento');
 }
 
 /** Mensaje de error del descuento capturado, o null si es valido. */
 export function errorDescuento(descuento, precio, cantidad, maxMonto, maxPorcentaje) {
   const d = Number(descuento || 0);
   if (d === 0) return null;
-  if (d < 0) return 'El descuento no puede ser negativo';
-  if (!tieneTope(maxMonto, maxPorcentaje)) return 'No tiene un tope de descuento configurado por el dueño';
+  if (d < 0) return tx('El descuento no puede ser negativo');
+  if (!tieneTope(maxMonto, maxPorcentaje)) return tx('No tiene un tope de descuento configurado por el dueño');
   const max = maximoDescuento(precio, cantidad, maxMonto, maxPorcentaje);
-  if (d > max + 0.001) return `El descuento maximo es de $${max.toFixed(2)}`;
+  if (d > max + 0.001) return tx('El descuento máximo es de ${0}', max.toFixed(2));
   return null;
 }

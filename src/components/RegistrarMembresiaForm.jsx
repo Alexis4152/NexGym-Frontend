@@ -13,6 +13,7 @@ import CamposCobro, { calcularCobro } from './CamposCobro.jsx';
 import RenovarMembresiaForm from './RenovarMembresiaForm.jsx';
 import PanelCreditoPos, { errorCredito, interesCompra } from './PanelCreditoPos.jsx';
 import CampoDescuentoPlan, { errorDescuentoPlan } from './CampoDescuentoPlan.jsx';
+import { tx } from '../i18n';
 
 const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
 
@@ -99,13 +100,13 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
       setAlumnoQuery(data.data.nombre);
       setAlumnoResultados([]);
     } catch {
-      notify('Ningun alumno tiene ese codigo QR', 'error');
+      notify(tx('Ningún alumno tiene ese código QR'), 'error');
     }
   }
 
   function seleccionarPlan(p) {
     if (planLleno(p)) {
-      notify('Este plan ya alcanzo su cupo maximo de alumnos', 'error');
+      notify(tx('Este plan ya alcanzó su cupo máximo de alumnos'), 'error');
       return;
     }
     setForm((f) => ({ ...f, planId: p.id, disciplinaIds: [] }));
@@ -114,23 +115,23 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
   async function handleSubmit(e) {
     e.preventDefault();
     if (!puedeCobrar) {
-      notify('Debes abrir un corte de caja antes de registrar una membresia', 'error');
+      notify(tx('Debes abrir un corte de caja antes de registrar una membresía'), 'error');
       return;
     }
     if (!form.alumnoId || !form.planId) {
-      notify('Selecciona un alumno y un plan', 'error');
+      notify(tx('Selecciona un alumno y un plan'), 'error');
       return;
     }
     if (planSeleccionado && planLleno(planSeleccionado)) {
-      notify('Este plan ya alcanzo su cupo maximo de alumnos', 'error');
+      notify(tx('Este plan ya alcanzó su cupo máximo de alumnos'), 'error');
       return;
     }
     if (vigentes.bloqueado) {
-      notify('El alumno ya tiene este plan vigente; para extenderlo usa Renovar', 'error');
+      notify(tx('El alumno ya tiene este plan vigente; para extenderlo usa Renovar'), 'error');
       return;
     }
     if (vigentes.requiereAviso && !aceptaAvisoCruce) {
-      notify('Explícale al alumno lo de los horarios y marca la casilla', 'error');
+      notify(tx('Explícale al alumno lo de los horarios y marca la casilla'), 'error');
       return;
     }
     const errCredito = aCredito ? errorCredito(credito, totalContratado, !!corteAbierto) : null;
@@ -139,16 +140,16 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
       return;
     }
     if (!aCredito && !esEfectivo && recibido > totalContratado) {
-      notify(`Con ${form.metodoPago.toLowerCase()} no hay cambio: el pago no puede pasar del total ($${totalContratado.toFixed(2)})`, 'error');
+      notify(tx('Con {0} no hay cambio: el pago no puede pasar del total (${1})', tx(form.metodoPago).toLowerCase(), totalContratado.toFixed(2)), 'error');
       return;
     }
     const ok = await confirmDialog(aCredito
-      ? `¿Registrar a crédito la membresía "${planSeleccionado.nombre}" de ${credito.cuenta.nombre} por $${totalContratado.toFixed(2)}?` +
-        (deja > 0 ? ` Deja $${deja.toFixed(2)}.` : '') +
-        ` Quedará debiendo $${(Number(credito.cuenta.saldo) + totalContratado + interesCompra(credito.cuenta, totalContratado, deja) - deja).toFixed(2)}.`
+      ? tx('¿Registrar a crédito la membresía "{0}" de {1} por ${2}?', planSeleccionado.nombre, credito.cuenta.nombre, totalContratado.toFixed(2)) +
+        (deja > 0 ? ' ' + tx('Deja ${0}.', deja.toFixed(2)) : '') +
+        ' ' + tx('Quedará debiendo ${0}.', (Number(credito.cuenta.saldo) + totalContratado + interesCompra(credito.cuenta, totalContratado, deja) - deja).toFixed(2))
       :
-      `¿Registrar membresia "${planSeleccionado.nombre}" para ${alumnoQuery} por $${totalContratado.toFixed(2)}?` +
-      (cambio > 0 ? ` Cambio a entregar: $${cambio.toFixed(2)}.` : '')
+      tx('¿Registrar membresía "{0}" para {1} por ${2}?', planSeleccionado.nombre, alumnoQuery, totalContratado.toFixed(2)) +
+      (cambio > 0 ? ' ' + tx('Cambio a entregar: ${0}.', cambio.toFixed(2)) : '')
     );
     if (!ok) return;
 
@@ -179,7 +180,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
     } catch (err) {
       const datos = err.response?.data?.data;
       const primerError = datos && typeof datos === 'object' && !Array.isArray(datos) ? Object.values(datos)[0] : null;
-      notify(primerError || err.response?.data?.message || 'No se pudo registrar la membresia', 'error');
+      notify(primerError || err.response?.data?.message || tx('No se pudo registrar la membresía'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -201,10 +202,10 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      {corteAbierto === null && !aCredito && <AvisoSinCorte accion="registrar una membresía" />}
+      {corteAbierto === null && !aCredito && <AvisoSinCorte accion={tx('registrar una membresía')} />}
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Alumno (o escanea su QR)</label>
-        <input className="input" placeholder="Buscar alumno o escanea su QR..." value={alumnoQuery}
+        <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Alumno (o escanea su QR)')}</label>
+        <input className="input" placeholder={tx('Buscar alumno o escanea su QR...')} value={alumnoQuery}
           onChange={(e) => setAlumnoQuery(e.target.value)} onKeyDown={handleAlumnoKeyDown} />
         {alumnoResultados.length > 0 && (
           <div className="border border-gray-200 rounded-lg mt-1 max-h-40 overflow-y-auto">
@@ -230,7 +231,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
         </div>
       ) : (
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Plan (selecciona uno para ver su informacion)</label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">{tx('Plan (selecciona uno para ver su información)')}</label>
           <div className="grid grid-cols-2 gap-2">
             {planes.map((p) => {
               const lleno = planLleno(p);
@@ -254,7 +255,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
                 </button>
               );
             })}
-            {planes.length === 0 && <p className="text-sm text-gray-400 col-span-2">No hay planes activos.</p>}
+            {planes.length === 0 && <p className="text-sm text-gray-400 col-span-2">{tx('No hay planes activos.')}</p>}
           </div>
           {planSeleccionado && (
             <div className="mt-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-600">
@@ -267,7 +268,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
       {planSeleccionado && !planSeleccionado.accesoCompleto && planSeleccionado.disciplinaIds?.length > 0 && (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Disciplinas (máx. {planSeleccionado.maxDisciplinasSeleccionables || 1})
+            {tx('Disciplinas (máx. {0})', planSeleccionado.maxDisciplinasSeleccionables || 1)}
           </label>
           <div className="flex flex-wrap gap-2">
             {disciplinas.filter((d) => planSeleccionado.disciplinaIds.includes(d.id)).map((d) => (
@@ -294,23 +295,23 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
       />
       <CampoDescuentoPlan plan={planSeleccionado} value={form.descuento} onChange={(v) => setForm({ ...form, descuento: v })} />
       {planSeleccionado && (
-        <p className="text-sm text-gray-600">Total contratado: <strong>${totalContratado.toFixed(2)}</strong></p>
+        <p className="text-sm text-gray-600">{tx('Total contratado')}: <strong>${totalContratado.toFixed(2)}</strong></p>
       )}
       <CamposCobro total={totalContratado} monto={form.montoPagoInicial} metodoPago={form.metodoPago} opcional conCredito
         onChange={({ monto, metodoPago }) => { if (metodoPago !== form.metodoPago) setCredito(CREDITO_VACIO); setForm((f) => ({ ...f, montoPagoInicial: monto, metodoPago })); }}>
         {alumnoSel && planSeleccionado
           ? <PanelCreditoPos key={alumnoSel.id} total={totalContratado} valor={credito} onChange={setCredito} corteAbierto={!!corteAbierto}
-              alumnoFijo={{ id: alumnoSel.id, nombre: alumnoSel.nombre }} concepto="membresía" />
-          : <p className="text-sm text-amber-700">Primero elige al alumno y el plan.</p>}
+              alumnoFijo={{ id: alumnoSel.id, nombre: alumnoSel.nombre }} concepto={tx('membresía')} />
+          : <p className="text-sm text-amber-700">{tx('Primero elige al alumno y el plan.')}</p>}
       </CamposCobro>
       {planSeleccionado && !planSeleccionado.permiteAbonos && !aCredito && (
-        <p className="text-xs text-gray-400">Este plan no permite abonos: deja el pago inicial en 0 para cobrar despues, o cubre el total.</p>
+        <p className="text-xs text-gray-400">{tx('Este plan no permite abonos: deja el pago inicial en 0 para cobrar después, o cubre el total.')}</p>
       )}
       <div className="flex gap-2 mt-2">
-        {onCancel && <button type="button" className="btn-secondary flex-1" onClick={onCancel}>Cancelar</button>}
+        {onCancel && <button type="button" className="btn-secondary flex-1" onClick={onCancel}>{tx('Cancelar')}</button>}
         <button className="btn-primary flex-1"
           disabled={submitting || !puedeCobrar || (aCredito && (!credito.cuenta || !!credito.cuenta.bloqueo)) || vigentes.bloqueado || !!errorDescuentoPlan(planSeleccionado, form.descuento) || (vigentes.requiereAviso && !aceptaAvisoCruce)}>
-          {submitting ? 'Registrando...' : aCredito ? 'Registrar a crédito' : 'Registrar'}
+          {submitting ? tx('Registrando...') : aCredito ? tx('Registrar a crédito') : tx('Registrar')}
         </button>
       </div>
     </form>
