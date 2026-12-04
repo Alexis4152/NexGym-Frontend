@@ -159,7 +159,7 @@ export function AbrirCorteModal({ caja, onRefrescar, onClose, onAbierto }) {
 
 // ------------------------------------------------------------------ cerrar con arqueo
 /** Cierre con arqueo: el cajero cuenta el efectivo; queda en la caja para el siguiente turno. */
-export function CerrarCorteModal({ corte, resumen, onClose, onCerrado }) {
+export function CerrarCorteModal({ corte, resumen, finDeDia = false, onClose, onCerrado }) {
   const { notify, confirmDialog } = useNotify();
   const conf = useConfirmacionMonto();
   const [contado, setContado] = useState('');
