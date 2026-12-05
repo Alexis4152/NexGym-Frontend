@@ -10,13 +10,39 @@ import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 import { comprobanteSeguro } from '../utils/comprobantes.js';
-import { tx } from '../i18n';
+import { LOCALE, tx } from '../i18n';
 
 const ESTADO_BADGE = {
   PENDIENTE: 'bg-amber-100 text-amber-700',
   APROBADO: 'bg-emerald-100 text-emerald-700',
   RECHAZADO: 'bg-red-100 text-red-700',
 };
+const ESTADO_LABEL = {
+  PENDIENTE: tx('Pendiente de aprobación'),
+  APROBADO: tx('Aprobado'),
+  RECHAZADO: tx('Rechazado'),
+};
+const METODO = {
+  EFECTIVO: { icono: '💵', label: tx('Efectivo') },
+  TRANSFERENCIA: { icono: '🏦', label: tx('Transferencia') },
+  TARJETA: { icono: '💳', label: tx('Tarjeta') },
+  CREDITO: { icono: '📒', label: tx('Crédito') },
+  OTRO: { icono: '•', label: tx('Otro') },
+};
+
+const formatoMoneda = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'MXN' });
+const moneda = (n) => formatoMoneda.format(Number(n) || 0);
+
+/** "2026-12-04" -> { dia: "04 dic", anio: "2026" } en el idioma activo (sin corrimiento de zona horaria). */
+function partesFecha(iso) {
+  if (!iso) return { dia: '—', anio: '' };
+  const [a, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  const fecha = new Date(a, m - 1, d);
+  return {
+    dia: fecha.toLocaleDateString(LOCALE, { day: '2-digit', month: 'short' }).replace(/[.-]/g, ' ').replace(/\s+/g, ' ').trim(),
+    anio: String(a),
+  };
+}
 
 const emptyForm = { categoriaId: '', monto: '', metodoPago: 'EFECTIVO', descripcion: '' };
 const emptyFiltros = { desde: '', hasta: '', usuarioId: '', sucursalId: '' };
@@ -136,7 +162,10 @@ export default function Caja() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold text-gray-800">{tx('Caja')}</h1>
+        <div>
+          <h1 className="text-xl font-bold text-gray-800">{tx('Caja')}</h1>
+          <p className="text-sm text-gray-500">{tx('Ingresos y egresos registrados en el centro')}</p>
+        </div>
         <button className="btn-primary" onClick={openModalEgreso}>+ {tx('Egreso')}</button>
       </div>
 
@@ -195,60 +224,93 @@ export default function Caja() {
         </div>
       )}
 
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-gray-500 border-b border-gray-100">
-              <th className="py-2">{tx('Fecha')}</th>
-              {puedeFiltrar && <th>{tx('Sucursal')}</th>}
-              {puedeFiltrar && <th>{tx('Vendedor')}</th>}
-              <th>{tx('Categoría')}</th>
-              <th>{tx('Tipo')}</th>
-              <th>{tx('Método')}</th>
-              <th>{tx('Descripción')}</th>
-              <th>{tx('Estado')}</th>
-              <th className="text-right">{tx('Monto')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pageData.content.map((m) => (
-              <tr key={m.id} className="border-b border-gray-50">
-                <td className="py-2 text-gray-600">{m.fecha}</td>
-                {puedeFiltrar && <td className="text-gray-600">{m.sucursalNombre || '-'}</td>}
-                {puedeFiltrar && <td className="text-gray-600">{m.registradoPorNombre || '-'}</td>}
-                <td className="text-gray-800">{m.categoriaNombre}</td>
-                <td>
-                  <span className={m.tipo === 'INGRESO' ? 'text-emerald-600' : 'text-red-600'}>{tx(m.tipo)}</span>
-                </td>
-                <td className="text-gray-500">{tx(m.metodoPago)}</td>
-                <td className="text-gray-500">
-                  {m.descripcion || m.alumnoNombre || m.proveedorNombre || '-'}
-                  {comprobanteSeguro(m.comprobanteUrl) && (
-                    <a href={comprobanteSeguro(m.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="ml-2 text-brand-600 hover:underline text-xs">📎 {tx('comprobante')}</a>
-                  )}
-                  {m.estadoAprobacion === 'RECHAZADO' && m.rechazadoMotivo && (
-                    <div className="text-xs text-red-500">{tx('Motivo')}: {m.rechazadoMotivo}</div>
-                  )}
-                </td>
-                <td>
-                  {m.tipo === 'EGRESO' && (
-                    <span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_BADGE[m.estadoAprobacion]}>{tx(m.estadoAprobacion)}</span>
-                  )}
-                </td>
-                <td className={'text-right font-medium ' + (m.tipo === 'INGRESO' ? 'text-emerald-600' : 'text-red-600')}>
-                  {m.tipo === 'INGRESO' ? '+' : '-'}${Number(m.monto).toFixed(2)}
-                </td>
+      <div className="card p-0 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead className="bg-gray-50 border-b border-gray-200">
+              <tr className="text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                <th className="px-5 py-3 w-28">{tx('Fecha')}</th>
+                <th className="px-3 py-3">{tx('Concepto')}</th>
+                <th className="px-3 py-3 w-40">{tx('Método')}</th>
+                {puedeFiltrar && <th className="px-3 py-3 w-48">{tx('Registró')}</th>}
+                <th className="px-5 py-3 w-36 text-right">{tx('Monto')}</th>
               </tr>
-            ))}
-            {pageData.content.length === 0 && (
-              <tr><td colSpan={puedeFiltrar ? 9 : 7} className="py-6 text-center text-gray-400">{tx('Sin movimientos registrados')}</td></tr>
-            )}
-          </tbody>
-        </table>
-        <Pagination
-          page={page} totalPages={pageData.totalPages} onChange={setPage}
-          size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={pageData.totalElements}
-        />
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {pageData.content.map((m) => {
+                const ingreso = m.tipo === 'INGRESO';
+                const rechazado = m.estadoAprobacion === 'RECHAZADO';
+                const detalle = m.descripcion || m.alumnoNombre || m.proveedorNombre;
+                const comprobante = comprobanteSeguro(m.comprobanteUrl);
+                const metodo = METODO[m.metodoPago] || { icono: '•', label: tx(m.metodoPago) };
+                const fecha = partesFecha(m.fecha);
+                return (
+                  <tr key={m.id} className="align-top hover:bg-gray-50 transition-colors">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      <p className="font-medium text-gray-800">{fecha.dia}</p>
+                      <p className="text-xs text-gray-400">{fecha.anio}</p>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <div className="flex items-start gap-3">
+                        <span title={tx(m.tipo)} aria-label={tx(m.tipo)}
+                          className={'mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ' +
+                            (ingreso ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700')}>
+                          {ingreso ? '↓' : '↑'}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-medium text-gray-800">{m.categoriaNombre}</span>
+                            {!ingreso && m.estadoAprobacion && (
+                              <span className={'badge ' + ESTADO_BADGE[m.estadoAprobacion]}>{ESTADO_LABEL[m.estadoAprobacion]}</span>
+                            )}
+                          </div>
+                          {detalle && <p className="text-xs text-gray-500 mt-0.5 break-words">{detalle}</p>}
+                          {rechazado && m.rechazadoMotivo && (
+                            <p className="text-xs text-red-600 mt-0.5">{tx('Motivo')}: {m.rechazadoMotivo}</p>
+                          )}
+                          {comprobante && (
+                            <a href={comprobante} target="_blank" rel="noopener noreferrer" className="btn-chip mt-1.5">📎 {tx('Ver comprobante')}</a>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700">
+                        <span aria-hidden="true">{metodo.icono}</span>{metodo.label}
+                      </span>
+                    </td>
+                    {puedeFiltrar && (
+                      <td className="px-3 py-3.5">
+                        <p className="text-gray-800">{m.registradoPorNombre || '—'}</p>
+                        <p className="text-xs text-gray-400">{m.sucursalNombre || tx('Sin sucursal')}</p>
+                      </td>
+                    )}
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <span className={'text-base font-semibold tabular-nums ' +
+                        (rechazado ? 'text-gray-400 line-through' : ingreso ? 'text-emerald-600' : 'text-red-600')}>
+                        {ingreso ? '+' : '−'}{moneda(m.monto)}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+              {pageData.content.length === 0 && (
+                <tr>
+                  <td colSpan={puedeFiltrar ? 5 : 4} className="px-5 py-12 text-center">
+                    <p className="text-2xl mb-1" aria-hidden="true">🧾</p>
+                    <p className="text-gray-500">{hayFiltros ? tx('No hay movimientos con estos filtros') : tx('Sin movimientos registrados')}</p>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="px-5 pb-4">
+          <Pagination
+            page={page} totalPages={pageData.totalPages} onChange={setPage}
+            size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={pageData.totalElements}
+          />
+        </div>
       </div>
 
       {modalEgreso && (

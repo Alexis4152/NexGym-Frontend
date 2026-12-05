@@ -359,10 +359,10 @@ export default function Instructores() {
                     <ul className="divide-y divide-gray-100 border border-gray-200 rounded-lg">
                       {documentos.map((d) => (
                         <li key={d.id} className="flex items-center justify-between px-3 py-2 text-sm">
-                          <a href={d.ruta} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline truncate">
-                            {d.nombreOriginal || 'documento'}
+                          <a href={d.ruta} target="_blank" rel="noreferrer" className="btn-chip min-w-0 max-w-full">
+                            <span className="truncate">📄 {d.nombreOriginal || 'documento'}</span>
                           </a>
-                          <button type="button" className="text-red-600 text-xs hover:underline shrink-0 ml-2" onClick={() => eliminarDocumento(d.id)}>
+                          <button type="button" className="btn-chip-peligro shrink-0 ml-2" onClick={() => eliminarDocumento(d.id)}>
                             Quitar
                           </button>
                         </li>

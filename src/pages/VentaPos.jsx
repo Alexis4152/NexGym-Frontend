@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import * as inventarioApi from '../api/inventario';
 import * as ventasApi from '../api/ventas';
 import * as cortesCajaApi from '../api/cortesCaja';
@@ -16,6 +15,7 @@ import { describirPlan, planLleno, textoCupo } from '../utils/planes.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { maximoDescuento, textoTope, tieneTope } from '../utils/descuentos.js';
 import { tx } from '../i18n';
+import AvisoSinCorte from '../components/AvisoSinCorte.jsx';
 
 const SCAN_GAP_MS = 50;
 const MIN_CODE_LENGTH = 3;
@@ -530,9 +530,7 @@ export default function VentaPos() {
       {tab === 'membresias' ? (
         <div>
           {!corteAbierto && (
-            <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3 mb-4">
-              ⚠️ {tx('No hay corte de caja abierto. Debes')} <Link to="/cortes-caja" className="underline font-semibold">{tx('abrir un corte')}</Link> {tx('antes de poder registrar una membresía')}{puedeCredito && ' ' + tx('(a crédito sin dejar pago no hace falta)')}.
-            </div>
+            <AvisoSinCorte className="mb-4" accion={tx('registrar una membresía')} nota={puedeCredito ? tx('A crédito sin dejar pago no hace falta.') : null} />
           )}
           <div className="grid lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2">
@@ -640,9 +638,7 @@ export default function VentaPos() {
         )}
 
         {!puedeCobrar && (
-          <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3">
-            ⚠️ {tx('No hay corte de caja abierto. Debes')} <Link to="/cortes-caja" className="underline font-semibold">{tx('abrir un corte')}</Link> {tx('antes de poder registrar ventas.')}
-          </div>
+          <AvisoSinCorte accion={tx('registrar ventas')} />
         )}
         {!sucursalVenta && (
           <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3">
@@ -806,7 +802,7 @@ export default function VentaPos() {
                   </td>
                   <td className="font-medium text-gray-800">${lineSubtotal(item).toFixed(2)}</td>
                   <td>
-                    <button type="button" className="text-red-600" onClick={() => removeItem(item.articuloId)}>✕</button>
+                    <button type="button" className="btn-chip-peligro px-2" title={tx('Quitar')} aria-label={tx('Quitar')} onClick={() => removeItem(item.articuloId)}>✕</button>
                   </td>
                 </tr>
               ))}

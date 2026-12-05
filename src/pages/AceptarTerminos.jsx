@@ -67,7 +67,7 @@ export default function AceptarTerminos() {
         <button className="btn-primary w-full" disabled={loading}>
           {loading ? 'Guardando...' : 'Aceptar y continuar'}
         </button>
-        <button type="button" className="w-full text-sm text-gray-400 hover:text-gray-600" onClick={logout}>
+        <button type="button" className="btn-chip-neutro w-full py-2 text-sm" onClick={logout}>
           Cerrar sesión
         </button>
       </form>

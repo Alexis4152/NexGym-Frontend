@@ -193,7 +193,7 @@ export default function HistorialTab({ onCambio }) {
                   {detalle.estadoArqueo && <Fila label="Resultado"><EstadoBadge estado={detalle.estadoArqueo} /></Fila>}
                   {detalle.diferenciaEfectivo != null && <Fila label="Diferencia"><Diferencia valor={detalle.diferenciaEfectivo} /></Fila>}
                   {detalle.metodoConteo && <Fila label="Conteo">{METODO_CONTEO_LABEL[detalle.metodoConteo]}{detalle.contadoPorNombre ? ` · ${detalle.contadoPorNombre}` : ''}</Fila>}
-                  {detalle.evidenciaConteoUrl && <Fila label="Evidencia"><a href={detalle.evidenciaConteoUrl} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">ver</a></Fila>}
+                  {detalle.evidenciaConteoUrl && <Fila label="Evidencia"><a href={detalle.evidenciaConteoUrl} target="_blank" rel="noopener noreferrer" className="btn-chip">ver</a></Fila>}
                   <Fila label="Dejó en la caja" fuerte>{fmt(detalle.montoEntregado)}</Fila>
                   {detalle.resolucionArqueo && (
                     <p className="text-xs text-gray-500">

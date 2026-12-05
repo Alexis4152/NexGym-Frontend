@@ -110,7 +110,7 @@ export default function MisClases() {
                         {f.avisoId ? (
                           <span className="flex items-center gap-2 shrink-0">
                             <span className="badge bg-sky-50 text-sky-700">Avisaste que no vas</span>
-                            <button type="button" className="text-xs text-brand-600 hover:underline" disabled={enviando} onClick={() => siempreSiVoy(h, f)}>
+                            <button type="button" className="btn-chip" disabled={enviando} onClick={() => siempreSiVoy(h, f)}>
                               Siempre sí voy
                             </button>
                           </span>

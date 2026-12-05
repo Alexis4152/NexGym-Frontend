@@ -221,7 +221,9 @@ export default function Usuarios() {
                     {u.nombre}
                     {esPropiaCuenta && <span className="text-xs text-gray-400 ml-1">(tu cuenta)</span>}
                   </td>
-                  <td className="text-gray-600">{u.email}</td>
+                  <td className="text-gray-600">
+                    {u.email || <span className="text-gray-300" title="Solo el dueño o un SUPER_ADMIN ve el correo de cuentas de tu mismo nivel o superior">—</span>}
+                  </td>
                   <td className="text-gray-600">{u.rolNombre}</td>
                   {sucursales.length > 1 && (
                     <td className="text-gray-500">

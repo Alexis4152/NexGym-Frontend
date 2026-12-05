@@ -128,7 +128,7 @@ export default function HorariosFijosAlumno({ alumnoId, alumnoNombre, telefono, 
       <div className="flex items-center justify-between mb-1">
         <h2 className="font-semibold text-gray-800">{tx('Horarios fijos')}</h2>
         {puedeEditar && (
-          <button type="button" className="text-xs text-brand-600 hover:underline" onClick={abrirInscribir}>
+          <button type="button" className="btn-chip" onClick={abrirInscribir}>
             {tx('Inscribir a un horario')}
           </button>
         )}
@@ -144,9 +144,9 @@ export default function HorariosFijosAlumno({ alumnoId, alumnoNombre, telefono, 
           </p>
           <input className="input text-xs py-1 mb-2" readOnly value={enlace} onFocus={(e) => e.target.select()} />
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="text-xs text-brand-600 hover:underline" onClick={copiarEnlace}>{tx('Copiar')}</button>
-            {telefono && <button type="button" className="text-xs text-emerald-700 hover:underline" onClick={enviarWhatsApp}>{tx('Enviar por WhatsApp')}</button>}
-            {puedeEditar && <button type="button" className="text-xs text-red-600 hover:underline" onClick={regenerarEnlace}>{tx('Regenerar')}</button>}
+            <button type="button" className="btn-chip" onClick={copiarEnlace}>{tx('Copiar')}</button>
+            {telefono && <button type="button" className="btn-chip-exito" onClick={enviarWhatsApp}>{tx('Enviar por WhatsApp')}</button>}
+            {puedeEditar && <button type="button" className="btn-chip-peligro" onClick={regenerarEnlace}>{tx('Regenerar')}</button>}
           </div>
         </div>
       )}
@@ -172,7 +172,7 @@ export default function HorariosFijosAlumno({ alumnoId, alumnoNombre, telefono, 
               </div>
               {puedeEditar && (
                 <div className="flex gap-3 shrink-0">
-                  <button type="button" className="text-xs text-brand-600 hover:underline"
+                  <button type="button" className="btn-chip"
                     onClick={() => {
                       const ya = avisosYaHechos(h);
                       setAviso({ horario: h, fecha: proximasFechas(h.diaSemana).find((f) => !ya.has(f)) || '', motivo: '' });
@@ -206,7 +206,7 @@ export default function HorariosFijosAlumno({ alumnoId, alumnoNombre, telefono, 
                   <td className="text-xs text-gray-500">{a.motivo || ''}</td>
                   <td className="text-right">
                     {puedeEditar && a.quitable && (
-                      <button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => quitarAviso(a)}>
+                      <button type="button" className="btn-chip" onClick={() => quitarAviso(a)}>
                         {tx('Siempre sí viene')}
                       </button>
                     )}

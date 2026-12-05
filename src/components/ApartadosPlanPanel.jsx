@@ -144,7 +144,7 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
                 <td className="text-gray-600">
                   {a.clienteNombre}<br /><span className="text-xs text-gray-400">{a.clienteTelefono}</span>
                   {a.alumnoId && (
-                    <Link to={`/alumnos/${a.alumnoId}`} className="block text-xs text-brand-600 hover:underline">→ {a.alumnoNombre}</Link>
+                    <Link to={`/alumnos/${a.alumnoId}`} className="btn-chip flex w-fit mt-1">👤 {a.alumnoNombre}</Link>
                   )}
                 </td>
                 <td className="text-gray-600">{a.planNombre}</td>
@@ -156,7 +156,7 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
                     </span>
                   )}
                   {comprobanteSeguro(a.comprobanteUrl) && (
-                    <a href={comprobanteSeguro(a.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="block text-xs text-brand-600 hover:underline">📎 {tx('Ver comprobante')}</a>
+                    <a href={comprobanteSeguro(a.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="btn-chip flex w-fit mt-1">📎 {tx('Ver comprobante')}</a>
                   )}
                 </td>
                 <td className="text-gray-500">{new Date(a.solicitadoEn).toLocaleString(LOCALE)}</td>
@@ -202,7 +202,7 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
               <>
                 <div className="flex justify-between gap-3"><span>{tx('Comprobante del cliente')}</span>
                   {comprobanteSeguro(modalDetalle.comprobanteUrl)
-                    ? <a href={comprobanteSeguro(modalDetalle.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">📎 {tx('Ver')}</a>
+                    ? <a href={comprobanteSeguro(modalDetalle.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="btn-chip">📎 {tx('Ver')}</a>
                     : <span className="text-gray-400">{tx('No subió')}</span>}
                 </div>
                 <div className="flex justify-between gap-3"><span>{tx('Depósito')}</span><span className="text-right">
@@ -214,7 +214,7 @@ export default function ApartadosPlanPanel({ estadoInicial = '', recargarToken, 
             {modalDetalle.notas && <p className="italic text-gray-500">{modalDetalle.notas}</p>}
             {modalDetalle.alumnoId && (
               <div className="flex justify-between"><span>{tx('Alumno')}</span>
-                <Link to={`/alumnos/${modalDetalle.alumnoId}`} className="text-brand-600 hover:underline">{modalDetalle.alumnoNombre}</Link>
+                <Link to={`/alumnos/${modalDetalle.alumnoId}`} className="btn-chip">{modalDetalle.alumnoNombre}</Link>
               </div>
             )}
             {modalDetalle.canceladoEn && (

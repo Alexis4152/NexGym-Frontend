@@ -9,6 +9,7 @@ import * as sucursalesApi from '../api/sucursales';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
+import SelectorHora from '../components/SelectorHora.jsx';
 import { confirmarGuardado } from '../utils/confirmaciones.js';
 
 const DIAS = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO', 'DOMINGO'];
@@ -229,14 +230,14 @@ export default function Clases() {
                 {DIAS.map((d) => <option key={d} value={d}>{d.charAt(0) + d.slice(1).toLowerCase()}</option>)}
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Hora inicio</label>
-                <input type="time" className="input" value={form.horaInicio} onChange={(e) => setForm({ ...form, horaInicio: e.target.value })} />
+                <SelectorHora value={form.horaInicio} onChange={(v) => setForm({ ...form, horaInicio: v })} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Hora fin</label>
-                <input type="time" className="input" value={form.horaFin} onChange={(e) => setForm({ ...form, horaFin: e.target.value })} />
+                <SelectorHora value={form.horaFin} onChange={(v) => setForm({ ...form, horaFin: v })} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">

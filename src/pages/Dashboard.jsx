@@ -89,7 +89,7 @@ export default function Dashboard() {
               ))}
             </ul>
           )}
-          <Link to="/membresias" className="text-xs text-brand-600 hover:underline mt-3 inline-block">
+          <Link to="/membresias" className="btn-chip mt-3">
             {tx('Ver todas las membresías')}
           </Link>
         </div>
@@ -110,7 +110,7 @@ export default function Dashboard() {
               ))}
             </ul>
           )}
-          <Link to="/inventario" className="text-xs text-brand-600 hover:underline mt-3 inline-block">
+          <Link to="/inventario" className="btn-chip mt-3">
             {tx('Ver inventario')}
           </Link>
         </div>

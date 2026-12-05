@@ -225,7 +225,7 @@ function PagosFaltanteModal({ faltante, onClose }) {
               <span>
                 <span className="block font-medium text-gray-800">{METODO_PAGO_FALTANTE[p.metodo]}{p.corteId ? ` · corte #${p.corteId}` : ''}</span>
                 <span className="block text-xs text-gray-500">{fmtFecha(p.createdAt)} · registró {p.registradoPorNombre || '—'}{p.referencia ? ` · ref. ${p.referencia}` : ''}</span>
-                {comprobanteSeguro(p.comprobanteUrl) && <a className="text-xs text-brand-600 hover:underline" href={comprobanteSeguro(p.comprobanteUrl)} target="_blank" rel="noopener noreferrer">Ver comprobante</a>}
+                {comprobanteSeguro(p.comprobanteUrl) && <a className="btn-chip" href={comprobanteSeguro(p.comprobanteUrl)} target="_blank" rel="noopener noreferrer">Ver comprobante</a>}
               </span>
               <span className="font-semibold text-emerald-700">{fmt(p.monto)}</span>
             </li>

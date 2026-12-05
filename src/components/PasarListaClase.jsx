@@ -150,7 +150,7 @@ export default function PasarListaClase({ puedeRegistrar }) {
               </p>
               {c.diaInhabil && <p className="text-xs text-amber-700">Hoy está registrado como día inhábil del centro.</p>}
             </div>
-            <button type="button" className="text-xs text-brand-600 hover:underline" onClick={cargarLista}>Actualizar</button>
+            <button type="button" className="btn-chip" onClick={cargarLista}>Actualizar</button>
           </div>
 
           {puedeRegistrar && (

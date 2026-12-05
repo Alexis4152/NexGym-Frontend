@@ -134,7 +134,7 @@ function DatosCuenta({ datos, monto }) {
           <span className="text-gray-600">{etiqueta}</span>
           <span className="text-right font-medium text-gray-900 break-all">
             {valor}
-            {copiable && <button type="button" className="ml-2 text-xs text-brand-700 underline" onClick={() => copiar(etiqueta, valor)}>{copiado === etiqueta ? '¡Copiado!' : 'Copiar'}</button>}
+            {copiable && <button type="button" className="btn-chip ml-2" onClick={() => copiar(etiqueta, valor)}>{copiado === etiqueta ? '¡Copiado!' : 'Copiar'}</button>}
           </span>
         </div>
       ))}
@@ -690,7 +690,7 @@ export default function PublicApartar() {
                                 Recoger en: <span className="text-gray-600">{i.sucursalNombre}</span>
                                 {i.sucursalDireccion && (
                                   <span className="block">
-                                    {i.sucursalDireccion} · <a href={googleMapsUrl(i.sucursalDireccion)} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">ver mapa</a>
+                                    {i.sucursalDireccion} · <a href={googleMapsUrl(i.sucursalDireccion)} target="_blank" rel="noopener noreferrer" className="btn-chip">ver mapa</a>
                                   </span>
                                 )}
                               </p>
@@ -699,7 +699,7 @@ export default function PublicApartar() {
                               {i.precioOriginal > i.precio && <span className="line-through mr-1">{fmt(i.precioOriginal)}</span>}
                               <span className="whitespace-nowrap">{fmt(i.precio)} c/u</span>
                             </p>
-                            <button type="button" className="text-xs text-red-500 hover:underline mt-1" onClick={() => cambiarCantidad(i.articuloId, 0)}>Quitar</button>
+                            <button type="button" className="btn-chip-peligro mt-1" onClick={() => cambiarCantidad(i.articuloId, 0)}>Quitar</button>
                           </div>
                           <div className="flex items-center justify-between gap-3 sm:contents">
                             <div className="flex items-center gap-1.5 shrink-0">
@@ -777,7 +777,7 @@ export default function PublicApartar() {
                   {errorConsulta && <p className="text-red-600 text-sm">{errorConsulta}</p>}
                   <button type="submit" className="btn-primary w-full" disabled={consultando}>{consultando ? 'Buscando...' : 'Consultar'}</button>
                 </form>
-                <button type="button" className="text-xs text-brand-700 hover:underline mt-3 block mx-auto"
+                <button type="button" className="btn-chip flex w-fit mx-auto mt-3"
                   onClick={() => { setModoConsulta('telefono'); setErrorConsulta(''); }}>
                   ¿No tienes tu folio? Búscalo por tu teléfono
                 </button>
@@ -819,7 +819,7 @@ export default function PublicApartar() {
                     ))}
                   </div>
                 ))}
-                <button type="button" className="text-xs text-brand-700 hover:underline mt-3 block mx-auto"
+                <button type="button" className="btn-chip flex w-fit mx-auto mt-3"
                   onClick={() => { setModoConsulta('folio'); setErrorBusquedaTel(''); }}>
                   ← Ya tengo mi folio
                 </button>
@@ -890,7 +890,7 @@ export default function PublicApartar() {
           <div className="max-w-6xl mx-auto p-4">
             {hayInfo && (
               <div className="mb-4">
-                <button type="button" className="flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-900"
+                <button type="button" className="btn-chip gap-1.5 text-sm"
                   onClick={() => setMostrarInfo((v) => !v)}>
                   ℹ️ Información y contacto
                   <span className={`text-xs transition-transform ${mostrarInfo ? 'rotate-180' : ''}`}>▾</span>
@@ -899,7 +899,7 @@ export default function PublicApartar() {
                   <div className="mt-2 bg-white border border-brand-100 rounded-lg px-4 py-3 text-sm text-gray-600 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
                     {centro.direccion && (
                       <p className="flex items-start gap-2"><span>📍</span>
-                        <span>{centro.direccion} · <a href={googleMapsUrl(centro.direccion)} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">ver mapa</a></span>
+                        <span>{centro.direccion} · <a href={googleMapsUrl(centro.direccion)} target="_blank" rel="noopener noreferrer" className="btn-chip">ver mapa</a></span>
                       </p>
                     )}
                     {centro.telefono && <p className="flex items-start gap-2"><span>📞</span><a href={`tel:${centro.telefono}`} className="hover:underline">{centro.telefono}</a></p>}
@@ -935,7 +935,7 @@ export default function PublicApartar() {
                         : <>Se cobró un anticipo de {fmt(exitoPlan.montoAnticipo)} con tarjeta (de {fmt(exitoPlan.precioPlan)} del plan). El equipo de {centro.nombre} se pondrá en contacto contigo para completar tu inscripción.</>}
                     </p>
                     {exitoPlan.metodoAnticipo === 'TRANSFERENCIA' && <div className="mt-2"><DatosCuenta datos={centro.transferencia} monto={exitoPlan.montoAnticipo} /></div>}
-                    <button type="button" className="text-xs text-emerald-700 underline mt-2" onClick={() => setExitoPlan(null)}>Cerrar</button>
+                    <button type="button" className="btn-chip-exito mt-2" onClick={() => setExitoPlan(null)}>Cerrar</button>
                   </div>
                 )}
                 {planes.length === 0 ? (
@@ -1124,7 +1124,7 @@ export default function PublicApartar() {
                     <p className="text-xs text-gray-500">
                       {s.sucursalDireccion}{' '}
                       <a href={googleMapsUrl(s.sucursalDireccion)} target="_blank" rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()} className="text-brand-600 hover:underline">📍 ver mapa</a>
+                        onClick={(e) => e.stopPropagation()} className="btn-chip">📍 ver mapa</a>
                     </p>
                   )}
                 </div>
@@ -1186,7 +1186,7 @@ export default function PublicApartar() {
                         {comprobante ? 'Cambiar foto' : '+ Subir foto'}
                         <input type="file" className="hidden" accept={TIPOS_IMAGEN} aria-label="Comprobante de tu transferencia" onChange={elegirComprobante} />
                       </label>
-                      {comprobante && <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => setComprobante(null)}>Quitar foto</button>}
+                      {comprobante && <button type="button" className="btn-chip-peligro" onClick={() => setComprobante(null)}>Quitar foto</button>}
                     </div>
                   </div>
                   <p className="text-[11px] text-gray-500 mt-1">PNG, JPG o WEBP de hasta {MAX_IMAGE_MB} MB; las fotos grandes se reducen solas. Guárdalo: lo tendrás que mostrar al presentarte.</p>

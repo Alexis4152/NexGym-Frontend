@@ -241,7 +241,7 @@ export default function Planes() {
                         {ver ? 'Cambiar imagen' : 'Elegir imagen'}
                         <input type="file" accept={TIPOS_IMAGEN} className="hidden" onChange={elegirImagenPlan} />
                       </label>
-                      {ver && <button type="button" className="text-xs text-red-600 hover:underline" onClick={quitarImagenPlan}>Quitar imagen</button>}
+                      {ver && <button type="button" className="btn-chip-peligro" onClick={quitarImagenPlan}>Quitar imagen</button>}
                     </div>
                   </div>
                 );

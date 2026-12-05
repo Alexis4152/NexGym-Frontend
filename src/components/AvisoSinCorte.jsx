@@ -12,11 +12,15 @@ export function useCorteAbierto() {
   return corte;
 }
 
-/** Aviso de "no hay corte abierto", igual al del punto de venta. `accion`: lo que no se puede hacer. */
-export default function AvisoSinCorte({ accion, className = '' }) {
+/**
+ * Aviso de "no hay corte abierto", el mismo en todo el sistema. `accion`: lo que no se puede hacer
+ * (ya traducida); `nota`: aclaracion opcional al final. El boton lleva a Cortes de caja.
+ */
+export default function AvisoSinCorte({ accion, nota, className = '' }) {
   return (
-    <div className={`bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3 ${className}`}>
-      ⚠️ {tx('No hay corte de caja abierto. Debes')} <Link to="/cortes-caja" className="underline font-semibold">{tx('abrir un corte')}</Link> {tx('antes de poder {0}', accion)}.
+    <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3 ${className}`}>
+      <p className="min-w-0 flex-1">⚠️ {tx('No hay corte de caja abierto. Debes abrir uno antes de poder {0}.', accion)}{nota ? ` ${nota}` : ''}</p>
+      <Link to="/cortes-caja" className="btn-chip-peligro bg-white">{tx('Abrir corte de caja')}</Link>
     </div>
   );
 }

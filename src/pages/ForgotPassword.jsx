@@ -43,7 +43,7 @@ export default function ForgotPassword() {
             </button>
           </form>
         )}
-        <Link to="/login" className="block text-center text-xs text-brand-600 hover:underline mt-4">
+        <Link to="/login" className="btn-chip-neutro flex w-fit mx-auto mt-4">
           {tx('Volver a iniciar sesión')}
         </Link>
       </div>

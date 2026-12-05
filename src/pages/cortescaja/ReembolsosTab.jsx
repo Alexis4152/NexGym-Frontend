@@ -75,7 +75,7 @@ export default function ReembolsosTab({ onCambio }) {
                       </p>
                       <p>{fmtFecha(r.pagadoEn)} · registró {r.pagoRegistradoPorNombre || '—'}</p>
                       {r.referencia && <p>Ref. {r.referencia}</p>}
-                      {comprobanteSeguro(r.comprobanteUrl) && <a className="text-brand-600 hover:underline" href={comprobanteSeguro(r.comprobanteUrl)} target="_blank" rel="noopener noreferrer">Ver comprobante</a>}
+                      {comprobanteSeguro(r.comprobanteUrl) && <a className="btn-chip" href={comprobanteSeguro(r.comprobanteUrl)} target="_blank" rel="noopener noreferrer">Ver comprobante</a>}
                     </div>
                   )}
                 </td>

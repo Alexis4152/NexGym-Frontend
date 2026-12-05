@@ -158,7 +158,7 @@ export default function PanelCreditoPos({ total, valor, onChange, deshabilitado,
           <p className="text-xs text-gray-500">{limite != null ? tx('Límite de crédito {0}', fmt(limite)) : tx('Sin límite de crédito')}</p>
           {!valor.qr && <p className="text-xs text-emerald-700">🪪 {tx('Identificación oficial validada')}</p>}
         </div>
-        <button type="button" className="text-xs text-brand-700 hover:underline shrink-0"
+        <button type="button" className="btn-chip shrink-0"
           onClick={() => onChange(LIMPIO)}>{tx('Cambiar')}</button>
       </div>
 

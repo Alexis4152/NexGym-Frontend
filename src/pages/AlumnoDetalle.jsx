@@ -5,7 +5,9 @@ import * as membresiasApi from '../api/membresias';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import HorariosFijosAlumno from '../components/HorariosFijosAlumno.jsx';
-import { generarQrDataUrl } from '../utils/qr.js';
+import IconButton from '../components/IconButton.jsx';
+import { PrinterIcon, RefreshIcon } from '../components/icons.jsx';
+import { generarQrDataUrl, descargarQrPdf } from '../utils/qr.js';
 import { tx } from '../i18n';
 
 const ESTADO_COLOR = {
@@ -63,24 +65,19 @@ export default function AlumnoDetalle() {
     }
   }
 
-  function handleImprimirQr() {
-    const ventana = window.open('', '_blank', 'width=400,height=500');
-    ventana.document.write(`
-      <html><head><title>QR - ${alumno.nombre}</title></head>
-      <body style="text-align:center;font-family:sans-serif;padding:20px;">
-        <h3>${alumno.nombre}</h3>
-        <img src="${qrImagen}" style="width:240px;height:240px;" />
-        <script>window.onload = () => window.print();</script>
-      </body></html>
-    `);
-    ventana.document.close();
+  async function handleImprimirQr() {
+    try {
+      await descargarQrPdf(qrImagen, alumno.nombre);
+    } catch (err) {
+      notify(tx('No se pudo generar el PDF'), 'error');
+    }
   }
 
   if (!alumno) return <p className="text-gray-400">{tx('Cargando...')}</p>;
 
   return (
     <div>
-      <Link to="/alumnos" className="text-sm text-brand-600 hover:underline">
+      <Link to="/alumnos" className="btn-chip-neutro">
         ← {tx('Volver a alumnos')}
       </Link>
 
@@ -102,12 +99,10 @@ export default function AlumnoDetalle() {
           <div className="text-center shrink-0 self-center sm:self-start">
             <img src={qrImagen} alt={tx('QR del alumno')} className="w-32 h-32 mx-auto border border-gray-200 rounded-lg" />
             <p className="text-xs text-gray-400 mt-1">{tx('QR de asistencia')}</p>
-            <div className="flex gap-2 mt-2">
-              <button type="button" className="text-xs text-brand-600 hover:underline" onClick={handleImprimirQr}>🖨️ {tx('Imprimir')}</button>
+            <div className="flex gap-2 mt-2 justify-center">
+              <IconButton icon={PrinterIcon} label={tx('Descargar PDF')} onClick={handleImprimirQr} />
               {puedeEditar && (
-                <button type="button" className="text-xs text-gray-500 hover:underline" disabled={regenerandoQr} onClick={handleRegenerarQr}>
-                  {regenerandoQr ? tx('Regenerando...') : '↻ ' + tx('Regenerar')}
-                </button>
+                <IconButton icon={RefreshIcon} label={tx('Regenerar')} variant="warning" disabled={regenerandoQr} onClick={handleRegenerarQr} />
               )}
             </div>
           </div>

@@ -136,7 +136,7 @@ export function ListaMovimientos({ movimientos, vacio = 'Sin movimientos' }) {
               {fmtFecha(m.ocurridoEn || m.createdAt)} · {m.registradoPorNombre}
               {m.destino && ` · ${destinoLabel(m)}`}
               {m.personaNombre && (m.tipo === 'RETIRO' || m.tipo === 'GASTO') && ` · ${m.personaNombre}`}
-              {comprobanteSeguro(m.comprobanteUrl) && <> · <a href={comprobanteSeguro(m.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">comprobante</a></>}
+              {comprobanteSeguro(m.comprobanteUrl) && <> · <a href={comprobanteSeguro(m.comprobanteUrl)} target="_blank" rel="noopener noreferrer" className="btn-chip">comprobante</a></>}
             </p>
           </div>
           <span className={'whitespace-nowrap font-medium ' + (m.salida ? 'text-red-600' : 'text-emerald-700')}>
@@ -172,8 +172,8 @@ export function SubirComprobante({ url, onSubido, etiqueta = 'Comprobante (opcio
       <label className="block text-sm font-medium text-gray-700 mb-1">{etiqueta}</label>
       {url ? (
         <p className="text-xs">
-          <a href={url} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">Ver archivo</a>
-          <button type="button" className="ml-2 text-red-600 hover:underline" onClick={() => onSubido(null)}>Quitar</button>
+          <a href={url} target="_blank" rel="noopener noreferrer" className="btn-chip">Ver archivo</a>
+          <button type="button" className="btn-chip-peligro ml-2" onClick={() => onSubido(null)}>Quitar</button>
         </p>
       ) : (
         <input type="file" accept="image/*,application/pdf" className="text-xs" disabled={subiendo} onChange={elegir} />

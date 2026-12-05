@@ -176,14 +176,14 @@ export default function MovimientosTurno({ corteId, movimientos, recibidos, reca
                     <div className="[overflow-wrap:anywhere] text-gray-800">{f.concepto}</div>
                     {f.detalle && <div className="text-xs text-gray-500">{f.detalle}</div>}
                     {f.ventaId && (
-                      <button type="button" className="text-xs text-brand-600 hover:underline mt-0.5" onClick={() => alternar(f.id)}>
+                      <button type="button" className="btn-chip mt-0.5" onClick={() => alternar(f.id)}>
                         {abiertas.has(f.id) ? '▴ Ocultar productos' : '▾ Ver productos'}
                       </button>
                     )}
                   </td>
                   <td className="py-2 px-3 text-gray-700">{f.registradoPor || '—'}</td>
                   <td className="py-2 px-3">
-                    {f.comprobante ? <a href={f.comprobante} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">Ver</a> : <span className="text-gray-300">—</span>}
+                    {f.comprobante ? <a href={f.comprobante} target="_blank" rel="noopener noreferrer" className="btn-chip">Ver</a> : <span className="text-gray-300">—</span>}
                   </td>
                   <td className="py-2 px-3 text-right whitespace-nowrap"><Monto fila={f} /></td>
                 </tr>

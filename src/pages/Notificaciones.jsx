@@ -157,13 +157,13 @@ export default function Notificaciones() {
             </div>
             <div className="flex flex-col items-end gap-2 shrink-0">
               {n.alumnoId && (
-                <Link to={`/alumnos/${n.alumnoId}`} className="text-xs text-brand-600 hover:underline">Ver alumno</Link>
+                <Link to={`/alumnos/${n.alumnoId}`} className="btn-chip">Ver alumno</Link>
               )}
               {(n.entidadTipo === 'APARTADO' || n.entidadTipo === 'APARTADO_PLAN') && (
-                <Link to={n.entidadTipo === 'APARTADO_PLAN' ? '/apartados?tab=planes' : '/apartados'} className="text-xs text-brand-600 hover:underline">Ver apartado</Link>
+                <Link to={n.entidadTipo === 'APARTADO_PLAN' ? '/apartados?tab=planes' : '/apartados'} className="btn-chip">Ver apartado</Link>
               )}
               {!n.leida && (
-                <button className="text-xs text-gray-500 hover:underline" onClick={() => handleLeer(n)}>Marcar leída</button>
+                <button className="btn-chip-neutro" onClick={() => handleLeer(n)}>Marcar leída</button>
               )}
             </div>
           </div>

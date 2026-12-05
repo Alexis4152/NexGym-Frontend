@@ -209,16 +209,16 @@ export default function Layout() {
               )}
               {/* Dueño multi-centro / SUPER_ADMIN y quien maneja varias sucursales: cambiar sin
                   cerrar sesion, como "Cambiar tienda" en DemoPV. */}
-              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
+              <div className="flex flex-wrap gap-1.5 mt-2">
                 {isPlatformActor && (
                   <button type="button" onClick={() => { navigate('/select-centro'); onNavigate?.(); }}
-                    className="text-xs text-brand-200 hover:text-white underline underline-offset-2 whitespace-nowrap">
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-brand-100 transition-colors hover:bg-white/15 hover:text-white">
                     🔁 {tx('Cambiar centro')}
                   </button>
                 )}
                 {mostrarCambiarSucursal && (
                   <button type="button" onClick={() => { navigate('/select-sucursal'); onNavigate?.(); }}
-                    className="text-xs text-brand-200 hover:text-white underline underline-offset-2 whitespace-nowrap">
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-brand-100 transition-colors hover:bg-white/15 hover:text-white">
                     🔁 {tx('Cambiar sucursal')}
                   </button>
                 )}

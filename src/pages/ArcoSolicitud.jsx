@@ -83,7 +83,7 @@ export default function ArcoSolicitud({ tipoInicial = '' }) {
               Te mandamos un correo a <span className="font-medium">{form.email}</span> para confirmar tu solicitud.
               Ábrelo y entra al link para que empiece a correr el plazo de respuesta; desde ahí también podrás darle seguimiento.
             </div>
-            <Link to="/login" className="block text-center text-xs text-brand-600 hover:underline">Volver a iniciar sesión</Link>
+            <Link to="/login" className="btn-chip-neutro flex w-fit mx-auto mt-1">Volver a iniciar sesión</Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -167,7 +167,7 @@ export default function ArcoSolicitud({ tipoInicial = '' }) {
             <button type="submit" className="btn-primary w-full" disabled={enviando}>
               {enviando ? 'Enviando...' : 'Enviar solicitud'}
             </button>
-            <Link to="/login" className="block text-center text-xs text-brand-600 hover:underline">Volver a iniciar sesión</Link>
+            <Link to="/login" className="btn-chip-neutro flex w-fit mx-auto mt-1">Volver a iniciar sesión</Link>
           </form>
         )}
       </div>

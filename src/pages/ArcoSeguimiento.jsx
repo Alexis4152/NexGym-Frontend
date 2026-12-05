@@ -55,7 +55,7 @@ export default function ArcoSeguimiento() {
         ) : error ? (
           <div className="space-y-4">
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-4">{error}</div>
-            <Link to="/login" className="block text-center text-xs text-brand-600 hover:underline">Volver a iniciar sesión</Link>
+            <Link to="/login" className="btn-chip-neutro flex w-fit mx-auto mt-1">Volver a iniciar sesión</Link>
           </div>
         ) : (
           <div className="space-y-4">
@@ -117,7 +117,7 @@ export default function ArcoSeguimiento() {
               </div>
             )}
 
-            <Link to="/login" className="block text-center text-xs text-brand-600 hover:underline pt-2">Volver a iniciar sesión</Link>
+            <Link to="/login" className="btn-chip-neutro flex w-fit mx-auto mt-1">Volver a iniciar sesión</Link>
           </div>
         )}
       </div>

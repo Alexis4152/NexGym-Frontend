@@ -46,6 +46,7 @@ export default function MembresiasAlumno() {
   const [modalPago, setModalPago] = useState(false);
   const [modalRenovar, setModalRenovar] = useState(false);
   const [modalMotivo, setModalMotivo] = useState(null); // { accion: 'suspender'|'cancelar', motivo: '' }
+  const [verHistorial, setVerHistorial] = useState(false);
   const { notify, confirmDialog } = useNotify();
   const { hasSection } = useAuth();
   const pagosRef = useRef(null);
@@ -160,7 +161,7 @@ export default function MembresiasAlumno() {
 
   return (
     <div>
-      <Link to="/membresias" className="text-sm text-brand-600 hover:underline">
+      <Link to="/membresias" className="btn-chip-neutro">
         ← {tx('Volver a membresías')}
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3 mt-3 mb-4">
@@ -174,7 +175,7 @@ export default function MembresiasAlumno() {
             <h2 className="font-semibold text-gray-800">
               {esActual ? (['ACTIVA', 'SUSPENDIDA', 'PENDIENTE'].includes(seleccionada.estado) ? tx('Membresía actual') : tx('Última membresía')) : tx('Membresía del historial')}
               {!esActual && (
-                <button type="button" className="ml-3 text-xs font-normal text-brand-600 hover:underline" onClick={() => setSeleccionada(actual)}>{tx('Ver la actual')}</button>
+                <button type="button" className="btn-chip ml-3" onClick={() => setSeleccionada(actual)}>{tx('Ver la actual')}</button>
               )}
             </h2>
             <div className="flex gap-2 flex-wrap">
@@ -251,8 +252,15 @@ export default function MembresiasAlumno() {
       )}
 
       <div className="card mb-6 overflow-x-auto">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold text-gray-800">{tx('Historial de membresías')}</h2>
+        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+          <h2 className="font-semibold text-gray-800">
+            {verHistorial ? tx('Historial de membresías') : tx('Membresía actual')}
+          </h2>
+          {membresias.length > 1 && (
+            <button type="button" className="btn-chip" onClick={() => setVerHistorial((v) => !v)}>
+              {verHistorial ? tx('Ocultar historial') : tx('Ver historial ({0})', membresias.length - 1)}
+            </button>
+          )}
         </div>
         {membresias.length === 0 ? (
           <p className="text-sm text-gray-400">{tx('Este alumno aún no tiene membresías registradas.')}</p>
@@ -270,7 +278,7 @@ export default function MembresiasAlumno() {
               </tr>
             </thead>
             <tbody>
-              {membresias.map((m) => (
+              {(verHistorial ? membresias : membresias.slice(0, 1)).map((m) => (
                 <tr key={m.id} className={'border-b border-gray-50 cursor-pointer ' + (seleccionada?.id === m.id ? 'bg-brand-50/50' : '')}
                     onClick={() => setSeleccionada(m)}>
                   <td className="py-2 text-gray-800">

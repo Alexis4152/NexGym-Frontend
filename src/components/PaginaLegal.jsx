@@ -17,7 +17,7 @@ export default function PaginaLegal({ titulo, subtitulo, actualizado, children }
           {children}
         </div>
         <div className="text-center mt-8">
-          <Link to="/login" className="text-sm text-gray-500 hover:text-gray-700">← Volver al inicio de sesión</Link>
+          <Link to="/login" className="btn-chip-neutro">← Volver al inicio de sesión</Link>
         </div>
       </div>
       <PublicFooter />

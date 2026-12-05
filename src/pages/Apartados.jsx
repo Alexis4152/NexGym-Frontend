@@ -410,7 +410,7 @@ export default function Apartados() {
                   <td>${Number(i.descuento).toFixed(2)}</td>
                   <td>${Number(i.subtotal).toFixed(2)}</td>
                   {modalDetalle.estado === 'PENDIENTE' && (
-                    <td><button className="text-red-600 text-xs" onClick={() => quitarItem(modalDetalle.id, i.id)}>{tx('Quitar')}</button></td>
+                    <td><button type="button" className="btn-chip-peligro" onClick={() => quitarItem(modalDetalle.id, i.id)}>{tx('Quitar')}</button></td>
                   )}
                 </tr>
               ))}

@@ -12,6 +12,7 @@ import RegistrarMembresiaForm from '../components/RegistrarMembresiaForm.jsx';
 import ApartadosPlanPanel from '../components/ApartadosPlanPanel.jsx';
 import { hoyLocal } from '../utils/fechas.js';
 import { tx } from '../i18n';
+import AvisoSinCorte from '../components/AvisoSinCorte.jsx';
 
 const ESTADO_COLOR = {
   PENDIENTE: 'bg-amber-100 text-amber-700',
@@ -106,9 +107,7 @@ export default function Membresias() {
 
       {tab === 'membresias' && <>
       {!corteAbierto && (
-        <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3 mb-4">
-          ⚠️ {tx('No hay corte de caja abierto. Debes')} <Link to="/cortes-caja" className="underline font-semibold">{tx('abrir un corte')}</Link> {tx('antes de poder registrar una membresía')}{puedeCredito && ' ' + tx('(a crédito sin dejar pago no hace falta)')}.
-        </div>
+        <AvisoSinCorte className="mb-4" accion={tx('registrar una membresía')} nota={puedeCredito ? tx('A crédito sin dejar pago no hace falta.') : null} />
       )}
 
       <input className="input max-w-xs mb-4" placeholder={tx('Buscar alumno...')} value={q}

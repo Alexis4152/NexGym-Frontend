@@ -67,7 +67,7 @@ export default function DiasInhabilesCentro({ centroId }) {
           {dias.map((d) => (
             <li key={d.id} className="py-2 flex items-center justify-between text-sm">
               <span className="text-gray-700">{d.fecha}{d.descripcion && <span className="text-gray-500"> · {d.descripcion}</span>}</span>
-              <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => eliminar(d)}>Quitar</button>
+              <button type="button" className="btn-chip-peligro" onClick={() => eliminar(d)}>Quitar</button>
             </li>
           ))}
         </ul>

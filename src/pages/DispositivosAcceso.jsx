@@ -132,10 +132,10 @@ export default function DispositivosAcceso() {
                   {d.activo && d.enlace && (
                     <div className="flex items-center gap-2 mt-1.5">
                       <a href={urlDe(d.enlace)} target="_blank" rel="noopener noreferrer"
-                        className="font-mono text-xs text-brand-700 bg-brand-50 rounded px-2 py-0.5 hover:underline truncate max-w-[16rem]">
+                        className="font-mono text-xs text-brand-700 bg-brand-50 border border-brand-200 rounded-lg px-2.5 py-1 hover:bg-brand-100 truncate max-w-[16rem]">
                         {urlDe(d.enlace).replace(/^https?:\/\//, '')}
                       </a>
-                      <button type="button" className="text-xs text-gray-500 hover:text-gray-800" title="Copiar enlace"
+                      <button type="button" className="btn-chip-neutro" title="Copiar enlace" aria-label="Copiar enlace"
                         onClick={() => copiar(urlDe(d.enlace))}>📋</button>
                     </div>
                   )}

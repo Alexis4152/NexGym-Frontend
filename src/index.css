@@ -49,6 +49,22 @@
   .btn-danger {
     @apply bg-red-600 hover:bg-red-700 text-white font-medium px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
   }
+  /* Boton chico de accion con texto (Copiar, Quitar, Ver comprobante, Ir a...): reemplaza a los
+     links de texto subrayados. Mismo lenguaje que IconButton: borde del color de la accion,
+     fondo transparente y un tono suave al pasar el puntero. Sirve en <button> y en <a>/<Link>.
+     Modo oscuro: reglas .dark .btn-chip* al final del archivo. */
+  .btn-chip {
+    @apply inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-brand-200 px-2.5 py-1 text-xs font-medium text-brand-700 no-underline transition-colors hover:bg-brand-50 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-chip-neutro {
+    @apply btn-chip border-gray-300 text-gray-600 hover:bg-gray-100 hover:text-gray-800;
+  }
+  .btn-chip-peligro {
+    @apply btn-chip border-red-200 text-red-600 hover:bg-red-50;
+  }
+  .btn-chip-exito {
+    @apply btn-chip border-emerald-200 text-emerald-700 hover:bg-emerald-50;
+  }
   .input {
     @apply w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent;
   }
@@ -222,3 +238,12 @@
 .dark .border-brand-100 { @apply border-brand-500/20; }
 .dark .border-brand-200 { @apply border-brand-500/30; }
 .dark .border-brand-300 { @apply border-brand-500/40; }
+
+/* Botones chicos de accion (.btn-chip*) en modo oscuro: las reglas de arriba solo alcanzan a las
+   clases escritas en el elemento, no a las que entran por @apply. */
+.dark .btn-chip { border-color: rgb(var(--brand-500) / 0.4); color: rgb(var(--brand-300)); }
+.dark .btn-chip:hover { background-color: rgb(var(--brand-500) / 0.15); }
+.dark .btn-chip-peligro { border-color: rgb(239 68 68 / 0.4); color: rgb(248 113 113); }
+.dark .btn-chip-peligro:hover { background-color: rgb(239 68 68 / 0.15); }
+.dark .btn-chip-exito { border-color: rgb(16 185 129 / 0.4); color: rgb(110 231 183); }
+.dark .btn-chip-exito:hover { background-color: rgb(16 185 129 / 0.15); }

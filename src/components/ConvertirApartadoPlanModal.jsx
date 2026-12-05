@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import * as apartadosPlanApi from '../api/apartadosPlan';
 import * as planesApi from '../api/membresiaPlanes';
 import * as alumnosApi from '../api/alumnos';
@@ -16,6 +15,7 @@ import CamposTelefonoAlumno, { erroresTelefonoAlumno, esMenor } from './CamposTe
 import AvisoMembresiasVigentes, { useMembresiasVigentes } from './AvisoMembresiasVigentes.jsx';
 import CampoDescuentoPlan, { errorDescuentoPlan } from './CampoDescuentoPlan.jsx';
 import { tx } from '../i18n';
+import AvisoSinCorte from './AvisoSinCorte.jsx';
 
 const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
 const fmt = (n) => `$${Number(n || 0).toFixed(2)}`;
@@ -276,7 +276,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
                     <span className="font-medium text-brand-800">{alumnoSel.nombre}</span>
                     <span className="text-xs text-brand-600 block">{[alumnoSel.telefono, alumnoSel.email].filter(Boolean).join(' · ')}</span>
                   </span>
-                  <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setAlumnoSel(null)}>{tx('Cambiar')}</button>
+                  <button type="button" className="btn-chip" onClick={() => setAlumnoSel(null)}>{tx('Cambiar')}</button>
                 </div>
               ) : null}
               {alumnoSel ? (
@@ -385,9 +385,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
           </label>
         )}
         {adicional > 0 && !aCredito && !corteAbierto && (
-          <p className="text-xs text-red-600">
-            ⚠️ {tx('Para cobrar en mostrador necesitas')} <Link to="/cortes-caja" className="underline">{tx('abrir un corte de caja')}</Link>. {tx('Sin cobro adicional no hace falta.')}
-          </p>
+          <AvisoSinCorte accion={tx('cobrar en mostrador')} nota={tx('Sin cobro adicional no hace falta.')} />
         )}
         {plan && !plan.permiteAbonos && saldoFinal > 0 && (
           <p className="text-xs text-amber-700">{tx('Este plan no permite abonos: el resto ({0}) tendrá que liquidarse en un solo pago.', fmt(saldoTrasAnticipo))}</p>

@@ -175,7 +175,7 @@ export default function NotificationBell() {
               </button>
             </span>
             {count > 0 && (
-              <button className="text-xs text-brand-600 hover:underline" onClick={handleLeerTodas}>
+              <button className="btn-chip" onClick={handleLeerTodas}>
                 {tx('Marcar todas como leídas')}
               </button>
             )}

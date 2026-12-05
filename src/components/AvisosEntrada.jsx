@@ -139,13 +139,13 @@ export default function AvisosEntrada() {
             {!e.atendido && (e.requiereAtencion || compacta) && (
               <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs">
                 {e.alumnoId && (
-                  <Link to={`/alumnos/${e.alumnoId}`} className="text-brand-600 hover:underline" onClick={() => setAbierto(false)}>Ver alumno</Link>
+                  <Link to={`/alumnos/${e.alumnoId}`} className="btn-chip" onClick={() => setAbierto(false)}>Ver alumno</Link>
                 )}
                 {e.alumnoId && e.resultado === 'RECHAZADO' && (
-                  <button type="button" className="text-brand-600 hover:underline" onClick={() => registrarEnRecepcion(e)}>Registrar en recepción</button>
+                  <button type="button" className="btn-chip" onClick={() => registrarEnRecepcion(e)}>Registrar en recepción</button>
                 )}
                 {e.requiereAtencion && (
-                  <button type="button" className="text-gray-600 hover:underline" onClick={() => atender(e)}>Marcar atendido</button>
+                  <button type="button" className="btn-chip-neutro" onClick={() => atender(e)}>Marcar atendido</button>
                 )}
               </div>
             )}

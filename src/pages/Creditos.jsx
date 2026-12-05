@@ -58,7 +58,7 @@ export default function Creditos() {
     return (
       <div className="card max-w-xl">
         <p className="text-sm text-gray-700">{error}</p>
-        {esAdmin && <Link to="/centro-info" className="text-sm text-brand-600 hover:underline mt-2 inline-block">{tx('Ir a Configuración del centro')}</Link>}
+        {esAdmin && <Link to="/centro-info" className="btn-chip mt-2">{tx('Ir a Configuración del centro')}</Link>}
       </div>
     );
   }
