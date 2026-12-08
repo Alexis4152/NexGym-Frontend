@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { maximoDescuento, textoTope, tieneTope } from '../utils/descuentos.js';
 import { tx } from '../i18n';
 import AvisoSinCorte from '../components/AvisoSinCorte.jsx';
+import CamaraScanner from '../components/CamaraScanner.jsx';
 
 const SCAN_GAP_MS = 50;
 const MIN_CODE_LENGTH = 3;
@@ -99,6 +100,7 @@ export default function VentaPos() {
   const [montoRecibido, setMontoRecibido] = useState('');
   const [clienteNombre, setClienteNombre] = useState('');
   const [clienteEmail, setClienteEmail] = useState('');
+  const [escaneandoCliente, setEscaneandoCliente] = useState(false);
   // El tipo de ticket se recuerda entre ventas (y entre sesiones de esta caja), como en DemoPV.
   const [tipoTicket, setTipoTicketState] = useState(() => {
     const guardado = localStorage.getItem(TICKET_KEY);
@@ -142,17 +144,29 @@ export default function VentaPos() {
     setSuccessMembresia(null);
   }
 
-  async function handleClienteKeyDown(e) {
-    if (e.key !== 'Enter' || clienteNombre.trim().length < LARGO_MINIMO_QR) return;
-    e.preventDefault();
+  // Identifica al alumno por su token de QR. Lo usan el lector fisico (Enter en el campo) y
+  // el escaner de camara; devuelve { ok, mensaje } para que la camara muestre el resultado.
+  async function identificarClientePorQr(token) {
+    const limpio = (token || '').trim();
+    if (!limpio) return { ok: false, mensaje: tx('Código vacío') };
     try {
-      const { data } = await alumnosApi.buscarAlumnoPorQr(clienteNombre.trim());
+      const { data } = await alumnosApi.buscarAlumnoPorQr(limpio);
       setClienteNombre(data.data.nombre);
       if (data.data.email) setClienteEmail(data.data.email);
-      notify(tx('Cliente identificado: {0}', data.data.nombre), 'success');
+      const msg = tx('Cliente identificado: {0}', data.data.nombre);
+      notify(msg, 'success');
+      return { ok: true, mensaje: msg };
     } catch {
-      notify(tx('Ningún alumno tiene ese código QR'), 'error');
+      const msg = tx('Ningún alumno tiene ese código QR');
+      notify(msg, 'error');
+      return { ok: false, mensaje: msg };
     }
+  }
+
+  function handleClienteKeyDown(e) {
+    if (e.key !== 'Enter' || clienteNombre.trim().length < LARGO_MINIMO_QR) return;
+    e.preventDefault();
+    identificarClientePorQr(clienteNombre);
   }
 
   function seleccionarPlanPos(p) {
@@ -815,7 +829,8 @@ export default function VentaPos() {
       </div>
 
       {/* Orden pensado para cobrar rapido (DemoPV 2.0.6): total → metodo → billetes y cambio →
-          Cobrar. Lo opcional (ticket, cliente, correo) queda plegado abajo. */}
+          Mas opciones (ticket, cliente, correo) plegado → Cobrar. Lo opcional va ARRIBA del boton
+          para no tener que volver a subir tras llenarlo antes de cobrar. */}
       <div className="card h-fit sticky top-4 space-y-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
         <div className="rounded-xl bg-brand-50 px-4 py-3">
           <div className="flex justify-between text-sm text-gray-600"><span>{tx('Subtotal')}</span><span>{fmt(subtotal + descuentoTotal)}</span></div>
@@ -838,12 +853,6 @@ export default function VentaPos() {
           <EfectivoRecibido key={success?.id || 'nueva'} total={subtotal} value={montoRecibido} onChange={setMontoRecibido} deshabilitado={cart.length === 0} />
         )}
 
-        <button className="btn-primary w-full py-3 text-base" disabled={loading || !puedeCobrar || cart.length === 0 || (metodoPago === 'CREDITO' && !!credito.cuenta?.bloqueo)} onClick={handleCheckout}>
-          {loading ? tx('Registrando...') : !puedeCobrar ? tx('Abre un corte para cobrar')
-            : cart.length === 0 ? tx('Agrega productos')
-              : metodoPago === 'CREDITO' ? `${tx('Registrar a crédito')} ${fmt(subtotal)}` : `${tx('Cobrar')} ${fmt(subtotal)}`}
-        </button>
-
         <div className="border-t border-gray-100 pt-2">
           <button type="button" aria-expanded={masOpcionesAbierto} onClick={() => setMasOpciones((v) => !v)}
             className="w-full flex items-center justify-between gap-2 py-2 text-sm font-semibold text-gray-700">
@@ -865,8 +874,12 @@ export default function VentaPos() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">{tx('Cliente (opcional, o escanea su QR)')}</label>
-                <input maxLength={150} className="input" placeholder={tx('Nombre del cliente o escanea su QR')} value={clienteNombre}
-                  onChange={(e) => setClienteNombre(e.target.value)} onKeyDown={handleClienteKeyDown} />
+                <div className="flex gap-2">
+                  <input maxLength={150} className="input flex-1" placeholder={tx('Nombre del cliente o escanea su QR')} value={clienteNombre}
+                    onChange={(e) => setClienteNombre(e.target.value)} onKeyDown={handleClienteKeyDown} />
+                  <button type="button" className="btn-secondary !px-3" title={tx('Escanear QR con la cámara')}
+                    aria-label={tx('Escanear QR con la cámara')} onClick={() => setEscaneandoCliente(true)}>📷</button>
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
@@ -878,8 +891,26 @@ export default function VentaPos() {
             </div>
           )}
         </div>
+
+        <button className="btn-primary w-full py-3 text-base" disabled={loading || !puedeCobrar || cart.length === 0 || (metodoPago === 'CREDITO' && !!credito.cuenta?.bloqueo)} onClick={handleCheckout}>
+          {loading ? tx('Registrando...') : !puedeCobrar ? tx('Abre un corte para cobrar')
+            : cart.length === 0 ? tx('Agrega productos')
+              : metodoPago === 'CREDITO' ? `${tx('Registrar a crédito')} ${fmt(subtotal)}` : `${tx('Cobrar')} ${fmt(subtotal)}`}
+        </button>
       </div>
       </div>
+      )}
+
+      {escaneandoCliente && (
+        <CamaraScanner
+          titulo="Escanear QR del cliente"
+          onClose={() => setEscaneandoCliente(false)}
+          onCodigo={async (texto) => {
+            const r = await identificarClientePorQr(texto);
+            if (r.ok) setEscaneandoCliente(false);
+            return r;
+          }}
+        />
       )}
 
       {modalRegistrarMembresia && planSeleccionado && (
