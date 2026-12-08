@@ -221,6 +221,29 @@ export function CerrarCorteModal({ corte, resumen, finDeDia = false, onClose, on
             ? <p className="text-xs text-gray-500 pt-1">Conteo ciego: verás cuánto debía haber después de cerrar.</p>
             : <Fila label="Efectivo esperado" fuerte>{fmt(resumen.efectivoEsperado)}</Fila>}
         </div>
+        {/* Movimientos del turno que NO son efectivo (transferencia/tarjeta de POS, apartados
+            liquidados, membresías y abonos) y las cancelaciones: no cambian el efectivo contado,
+            pero quedan a la vista al cerrar el corte. */}
+        {(() => {
+          const noEfectivo = [
+            ['Ventas con tarjeta', resumen.ventasTarjeta],
+            ['Ventas por transferencia', resumen.ventasTransferencia],
+            ['Membresías con tarjeta', resumen.membresiasTarjeta],
+            ['Membresías por transferencia', resumen.membresiasTransferencia],
+            ['Abonos de crédito con tarjeta', resumen.abonosCreditoTarjeta],
+            ['Abonos de crédito por transferencia', resumen.abonosCreditoTransferencia],
+          ].filter(([, v]) => Number(v) > 0);
+          const hayCancel = Number(resumen.canceladas) > 0;
+          if (noEfectivo.length === 0 && !hayCancel) return null;
+          return (
+            <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm space-y-1">
+              <p className="font-semibold text-gray-700">Otros movimientos del turno</p>
+              <p className="text-xs text-gray-500 -mt-1">No entran al efectivo contado; quedan registrados en el corte.</p>
+              {noEfectivo.map(([label, v]) => <Fila key={label} label={label}>{fmt(v)}</Fila>)}
+              {hayCancel && <Fila label={`Cancelaciones del turno (${resumen.canceladas})`} tono="text-red-600">{fmt(resumen.totalCancelado)}</Fila>}
+            </div>
+          );
+        })()}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Efectivo contado en la caja *</label>
           <input max="9999999999.99" type="number" step="0.01" min="0" className="input" value={contado} autoFocus
