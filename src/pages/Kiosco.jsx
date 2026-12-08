@@ -21,14 +21,27 @@ const DURACION_MS = { ENTRADA: 5000, ENTRADA_FUERA_HORARIO: 10000, YA_REGISTRADO
 // El mismo codigo leido otra vez en este lapso se ignora (el alumno no retiro la credencial).
 const MISMO_CODIGO_MS = 6000;
 
-// Fondo de cada resultado: degradado + color del halo de la foto.
-const TEMA = {
-  ENTRADA: { fondo: 'from-emerald-500 via-emerald-600 to-emerald-900', icono: '✓', etiqueta: 'Acceso permitido' },
-  ENTRADA_FUERA_HORARIO: { fondo: 'from-emerald-500 via-emerald-600 to-emerald-900', icono: '✓', etiqueta: 'Acceso permitido' },
-  YA_REGISTRADO: { fondo: 'from-sky-500 via-sky-600 to-sky-900', icono: 'i', etiqueta: 'Entrada ya registrada' },
-  RECHAZADO: { fondo: 'from-rose-500 via-red-600 to-red-900', icono: '✕', etiqueta: 'Acceso no permitido' },
-  ERROR: { fondo: 'from-slate-600 via-slate-700 to-slate-900', icono: '!', etiqueta: 'Aviso' },
-  ELEGIR: { fondo: 'from-[#03050c] via-[#050b18] to-[#0d1b3d]', icono: '?', etiqueta: 'Elige tu clase' },
+// Color de la pantalla segun el NIVEL que manda el backend: verde = correcto, amarillo = aviso,
+// rojo = error / cuenta o membresia que no permite entrar. Neutro para la pantalla de elegir.
+const COLOR_NIVEL = {
+  EXITO: 'from-emerald-500 via-emerald-600 to-emerald-900',
+  ADVERTENCIA: 'from-amber-500 via-amber-600 to-amber-800',
+  ERROR: 'from-rose-500 via-red-600 to-red-900',
+  ELEGIR: 'from-[#03050c] via-[#050b18] to-[#0d1b3d]',
+};
+// Icono + etiqueta grande. Por TIPO cuando queremos un texto especifico (entro, ya registrado...);
+// si no, se toma el generico del nivel.
+const SELLO_TIPO = {
+  ENTRADA: { icono: '✓', etiqueta: 'Acceso permitido' },
+  ENTRADA_FUERA_HORARIO: { icono: '✓', etiqueta: 'Adelante · fuera de tu horario' },
+  YA_REGISTRADO: { icono: '✓', etiqueta: 'Entrada ya registrada' },
+  ELEGIR: { icono: '?', etiqueta: 'Elige tu clase' },
+};
+const SELLO_NIVEL = {
+  EXITO: { icono: '✓', etiqueta: 'Acceso permitido' },
+  ADVERTENCIA: { icono: '!', etiqueta: 'Un momento' },
+  ERROR: { icono: '✕', etiqueta: 'Acceso no permitido' },
+  ELEGIR: { icono: '?', etiqueta: 'Elige tu clase' },
 };
 
 // Frases de pie de pantalla: tono deportivo, cambian solas.
@@ -72,20 +85,27 @@ function LogoCentro({ src, nombre, tam = 'w-16 h-16' }) {
 
 // ---------------------------------------------------------------- sonido
 let audioCtx = null;
-function sonar(ok) {
+// Tres sonidos segun el nivel: EXITO (dos notas que suben), ADVERTENCIA (dos notas medias,
+// mas suaves) y ERROR (grave tipo "no"). Van en sintonia con el color de la pantalla.
+const SONIDO = {
+  EXITO: { notas: [[880, 0], [1320, 0.12]], onda: 'sine', dur: 0.15 },
+  ADVERTENCIA: { notas: [[620, 0], [620, 0.16]], onda: 'triangle', dur: 0.18 },
+  ERROR: { notas: [[220, 0], [180, 0.25]], onda: 'square', dur: 0.35 },
+};
+function sonar(nivel) {
+  const cfg = SONIDO[nivel] || SONIDO.ERROR;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const notas = ok ? [[880, 0], [1320, 0.12]] : [[220, 0], [180, 0.25]];
-    notas.forEach(([freq, inicio]) => {
+    cfg.notas.forEach(([freq, inicio]) => {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.frequency.value = freq;
-      osc.type = ok ? 'sine' : 'square';
+      osc.type = cfg.onda;
       gain.gain.setValueAtTime(0.15, audioCtx.currentTime + inicio);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + inicio + (ok ? 0.15 : 0.35));
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + inicio + cfg.dur);
       osc.connect(gain).connect(audioCtx.destination);
       osc.start(audioCtx.currentTime + inicio);
-      osc.stop(audioCtx.currentTime + inicio + (ok ? 0.16 : 0.36));
+      osc.stop(audioCtx.currentTime + inicio + cfg.dur + 0.01);
     });
   } catch { /* sin audio: no pasa nada */ }
 }
@@ -332,7 +352,7 @@ export default function Kiosco() {
     clearTimeout(timerRef.current);
     setResultado(r);
     setVez((n) => n + 1);
-    if (r.tipo !== 'ELEGIR') sonar(r.tipo === 'ENTRADA' || r.tipo === 'ENTRADA_FUERA_HORARIO');
+    if (r.tipo !== 'ELEGIR') sonar(r.nivel);
     timerRef.current = setTimeout(() => { setResultado(null); qrPendienteRef.current = null; }, DURACION_MS[r.tipo] || 6000);
   }
 
@@ -349,6 +369,7 @@ export default function Kiosco() {
       if (err.response?.status === 401) { desvincular(); return; }
       mostrar({
         tipo: 'ERROR',
+        nivel: 'ERROR',
         titulo: err.response ? 'No pudimos leer tu código' : 'Sin conexión',
         mensaje: err.response?.data?.message || 'Intenta de nuevo en un momento.',
         indicacion: 'Si continúa, pasa a recepción.',
@@ -388,8 +409,11 @@ export default function Kiosco() {
   const logo = info?.logoUrl || logoNexora;
   const centro = info?.centroNombre || '';
   const tipo = resultado?.tipo;
-  const tema = TEMA[tipo] || TEMA.ERROR;
-  const exito = tipo === 'ENTRADA' || tipo === 'ENTRADA_FUERA_HORARIO';
+  const nivel = resultado?.nivel || 'ERROR';
+  const fondo = COLOR_NIVEL[nivel] || COLOR_NIVEL.ERROR;
+  const sello = SELLO_TIPO[tipo] || SELLO_NIVEL[nivel] || SELLO_NIVEL.ERROR;
+  // Entro de verdad (verde o amarillo "fuera de horario"): foto con halo y palomita.
+  const entro = tipo === 'ENTRADA' || tipo === 'ENTRADA_FUERA_HORARIO';
 
   // Encabezado: logo, centro, sucursal y reloj. Tambien en los resultados, para que la marca y
   // la bienvenida no desaparezcan nunca.
@@ -448,7 +472,7 @@ export default function Kiosco() {
 
       {/* Resultado: encima de la espera (la camara sigue encendida debajo). */}
       {resultado && (
-        <div className={`fixed inset-0 z-20 bg-gradient-to-br ${tema.fondo} text-white flex flex-col overflow-hidden`}>
+        <div className={`fixed inset-0 z-20 bg-gradient-to-br ${fondo} text-white flex flex-col overflow-hidden`}>
           <div className="pointer-events-none absolute inset-0 opacity-[0.08]"
             style={{ backgroundImage: 'radial-gradient(circle at 20% 15%, white 0, transparent 40%), radial-gradient(circle at 85% 90%, white 0, transparent 35%)' }} />
           {encabezado}
@@ -458,28 +482,28 @@ export default function Kiosco() {
               <>
                 <span className="kiosco-subir uppercase tracking-[0.3em] font-bold bg-black/20 rounded-full px-5 py-1 mb-[2.5vh]"
                   style={{ fontSize: 'clamp(0.75rem, min(1.3vw, 2.1vh), 1.2rem)' }}>
-                  {tema.etiqueta}
+                  {sello.etiqueta}
                 </span>
                 <div className="relative kiosco-aparecer mb-[2.5vh]">
                   {resultado.fotoUrl
-                    ? <img src={resultado.fotoUrl} alt="" className={'w-[min(26vh,13rem)] h-[min(26vh,13rem)] rounded-full object-cover ring-[6px] ring-white/40 shadow-2xl ' + (exito ? 'kiosco-halo' : '')} />
+                    ? <img src={resultado.fotoUrl} alt="" className={'w-[min(26vh,13rem)] h-[min(26vh,13rem)] rounded-full object-cover ring-[6px] ring-white/40 shadow-2xl ' + (entro ? 'kiosco-halo' : '')} />
                     : (
-                      <div className={'w-[min(22vh,11rem)] h-[min(22vh,11rem)] rounded-full bg-white/20 ring-[6px] ring-white/30 flex items-center justify-center font-black shadow-2xl ' + (exito ? 'kiosco-halo' : '')}
+                      <div className={'w-[min(22vh,11rem)] h-[min(22vh,11rem)] rounded-full bg-white/20 ring-[6px] ring-white/30 flex items-center justify-center font-black shadow-2xl ' + (entro ? 'kiosco-halo' : '')}
                         style={{ fontSize: 'clamp(3rem, 11vh, 6.5rem)' }} aria-hidden>
-                        {tema.icono}
+                        {sello.icono}
                       </div>
                     )}
                   {resultado.fotoUrl && (
                     <span className="absolute -bottom-1 -right-1 w-[min(8vh,4rem)] h-[min(8vh,4rem)] rounded-full bg-white text-slate-900 flex items-center justify-center font-black shadow-xl"
                       style={{ fontSize: 'clamp(1.2rem, 4vh, 2.2rem)' }} aria-hidden>
-                      {tema.icono}
+                      {sello.icono}
                     </span>
                   )}
                 </div>
                 <p className="kiosco-subir font-black drop-shadow-sm" style={TXT_TITULO}>{resultado.titulo}</p>
                 {resultado.mensaje && <p className="kiosco-subir mt-[2vh] font-semibold max-w-6xl text-white/95" style={TXT_MENSAJE}>{resultado.mensaje}</p>}
                 {resultado.indicacion && (
-                  <p className={'kiosco-subir mt-[3vh] max-w-5xl rounded-3xl px-8 py-[1.8vh] font-bold shadow-lg ' + (tipo === 'ENTRADA_FUERA_HORARIO' ? 'bg-amber-400 text-slate-900' : 'bg-black/25 ring-1 ring-white/20')}
+                  <p className="kiosco-subir mt-[3vh] max-w-5xl rounded-3xl px-8 py-[1.8vh] font-bold shadow-lg bg-black/25 ring-1 ring-white/20"
                     style={TXT_INDICACION}>
                     {resultado.indicacion}
                   </p>

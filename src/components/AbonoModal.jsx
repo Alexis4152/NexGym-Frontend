@@ -3,7 +3,7 @@ import * as creditosApi from '../api/creditos';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 import AvisoSinCorte, { useCorteAbierto } from './AvisoSinCorte.jsx';
-import { useMetodosPago } from './CobroPos.jsx';
+import { DatosTransferencia, useMetodosPago } from './CobroPos.jsx';
 import Modal from './Modal.jsx';
 import { tx } from '../i18n';
 
@@ -69,6 +69,7 @@ export default function AbonoModal({ cuenta, onClose, onRegistrado }) {
             </button>
           ))}
         </div>
+        <DatosTransferencia metodo={metodo} />
         {corte === null && <AvisoSinCorte accion={tx('registrar abonos')} />}
         {metodo === 'EFECTIVO' && corte && (
           <div>

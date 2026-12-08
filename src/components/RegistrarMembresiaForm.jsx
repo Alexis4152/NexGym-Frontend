@@ -13,6 +13,7 @@ import CamposCobro, { calcularCobro } from './CamposCobro.jsx';
 import RenovarMembresiaForm from './RenovarMembresiaForm.jsx';
 import PanelCreditoPos, { errorCredito, interesCompra } from './PanelCreditoPos.jsx';
 import CampoDescuentoPlan, { errorDescuentoPlan } from './CampoDescuentoPlan.jsx';
+import CamaraScanner from './CamaraScanner.jsx';
 import { tx } from '../i18n';
 
 const CREDITO_VACIO = { qr: '', alumnoId: null, cuenta: null, abono: '', metodoAbono: 'EFECTIVO', recibido: '' };
@@ -40,6 +41,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
   const [inicio, setInicio] = useState({ modo: 'auto', fecha: '', sucursalId: '' });
   const [alumnoQuery, setAlumnoQuery] = useState('');
   const [alumnoResultados, setAlumnoResultados] = useState([]);
+  const [camara, setCamara] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   // Igual que en el POS: registrar cobra, asi que exige un corte de caja propio abierto.
   const corteAbierto = useCorteAbierto();
@@ -90,18 +92,32 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
     });
   }
 
+  function elegirAlumno(a) {
+    setForm((f) => ({ ...f, alumnoId: a.id }));
+    setAlumnoSel(a);
+    setAlumnoQuery(a.nombre);
+    setAlumnoResultados([]);
+  }
+
+  // Busca por QR (lector o camara). Devuelve { ok, mensaje } para el aviso de la camara.
+  async function buscarAlumnoPorQrTexto(texto) {
+    const qr = (texto || '').trim();
+    if (!qr) return { ok: false, mensaje: tx('Código vacío') };
+    try {
+      const { data } = await alumnosApi.buscarAlumnoPorQr(qr);
+      elegirAlumno(data.data);
+      setCamara(false);
+      return { ok: true, mensaje: tx('Alumno: {0}', data.data.nombre) };
+    } catch {
+      return { ok: false, mensaje: tx('Ningún alumno tiene ese código QR') };
+    }
+  }
+
   async function handleAlumnoKeyDown(e) {
     if (e.key !== 'Enter' || alumnoQuery.trim().length < LARGO_MINIMO_QR) return;
     e.preventDefault();
-    try {
-      const { data } = await alumnosApi.buscarAlumnoPorQr(alumnoQuery.trim());
-      setForm((f) => ({ ...f, alumnoId: data.data.id }));
-      setAlumnoSel(data.data);
-      setAlumnoQuery(data.data.nombre);
-      setAlumnoResultados([]);
-    } catch {
-      notify(tx('Ningún alumno tiene ese código QR'), 'error');
-    }
+    const r = await buscarAlumnoPorQrTexto(alumnoQuery.trim());
+    if (!r.ok) notify(r.mensaje, 'error');
   }
 
   function seleccionarPlan(p) {
@@ -204,9 +220,19 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
     <form onSubmit={handleSubmit} className="space-y-3">
       {corteAbierto === null && !aCredito && <AvisoSinCorte accion={tx('registrar una membresía')} />}
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Alumno (o escanea su QR)')}</label>
-        <input className="input" placeholder={tx('Buscar alumno o escanea su QR...')} value={alumnoQuery}
-          onChange={(e) => setAlumnoQuery(e.target.value)} onKeyDown={handleAlumnoKeyDown} />
+        <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Alumno (busca por nombre o teléfono, o escanea su QR)')}</label>
+        <div className="flex gap-2">
+          <input className="input flex-1" placeholder={tx('Buscar por nombre o teléfono, o escanea su QR...')} value={alumnoQuery}
+            onChange={(e) => setAlumnoQuery(e.target.value)} onKeyDown={handleAlumnoKeyDown} />
+          <button
+            type="button"
+            onClick={() => setCamara(true)}
+            className="shrink-0 rounded-lg border border-brand-300 text-brand-700 hover:bg-brand-50 px-3 py-2 text-sm font-medium"
+            title={tx('Escanear QR con la cámara')}
+          >
+            📷 {tx('Cámara')}
+          </button>
+        </div>
         {alumnoResultados.length > 0 && (
           <div className="border border-gray-200 rounded-lg mt-1 max-h-40 overflow-y-auto">
             {alumnoResultados.map((a) => (
@@ -214,9 +240,10 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
                 type="button"
                 key={a.id}
                 className={'block w-full text-left px-3 py-1.5 text-sm hover:bg-gray-50 ' + (form.alumnoId === a.id ? 'bg-brand-50 text-brand-700' : '')}
-                onClick={() => { setForm({ ...form, alumnoId: a.id }); setAlumnoSel(a); setAlumnoQuery(a.nombre); setAlumnoResultados([]); }}
+                onClick={() => elegirAlumno(a)}
               >
-                {a.nombre}
+                <span className="font-medium">{a.nombre}</span>
+                {a.telefono && <span className="text-gray-400"> · {a.telefono}</span>}
               </button>
             ))}
           </div>
@@ -314,6 +341,14 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
           {submitting ? tx('Registrando...') : aCredito ? tx('Registrar a crédito') : tx('Registrar')}
         </button>
       </div>
+
+      {camara && (
+        <CamaraScanner
+          titulo={tx('Escanea el QR del alumno')}
+          onCodigo={buscarAlumnoPorQrTexto}
+          onClose={() => setCamara(false)}
+        />
+      )}
     </form>
   );
 }

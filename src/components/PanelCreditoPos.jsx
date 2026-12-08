@@ -7,7 +7,7 @@ import AbonoModal from './AbonoModal.jsx';
 import AvisoSinCorte from './AvisoSinCorte.jsx';
 import BuscarAlumnoCredito from './BuscarAlumnoCredito.jsx';
 import CamaraScanner from './CamaraScanner.jsx';
-import { useMetodosPago } from './CobroPos.jsx';
+import { DatosTransferencia, useMetodosPago } from './CobroPos.jsx';
 import { tx } from '../i18n';
 
 const fmt = (n) => `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -199,6 +199,7 @@ export default function PanelCreditoPos({ total, valor, onChange, deshabilitado,
               </button>
             ))}
           </div>
+          <DatosTransferencia metodo={metodoAbono} />
           {metodoAbono === 'EFECTIVO' && (
             <div>
               <label className="text-xs font-medium text-gray-500 block">{tx('¿Con cuánto paga?')}</label>

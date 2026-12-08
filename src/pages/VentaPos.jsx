@@ -8,7 +8,7 @@ import { useNotify } from '../context/NotifyContext.jsx';
 import { printVentaTicket } from '../utils/printer';
 import Modal from '../components/Modal.jsx';
 import RegistrarMembresiaForm from '../components/RegistrarMembresiaForm.jsx';
-import { BotonesMetodo, EfectivoRecibido, MAX_DINERO, metodosDePago } from '../components/CobroPos.jsx';
+import { BotonesMetodo, DatosTransferencia, EfectivoRecibido, MAX_DINERO, metodosDePago } from '../components/CobroPos.jsx';
 import PanelCreditoPos, { errorCredito, interesCompra } from '../components/PanelCreditoPos.jsx';
 import { getCentroActual } from '../api/centros';
 import { describirPlan, planLleno, textoCupo } from '../utils/planes.js';
@@ -844,6 +844,7 @@ export default function VentaPos() {
         </div>
 
         <BotonesMetodo metodos={metodosPago} value={metodoPago} onChange={cambiarMetodo} />
+        <DatosTransferencia metodo={metodoPago} />
 
         {metodoPago === 'CREDITO' && (
           <PanelCreditoPos total={subtotal} valor={credito} onChange={setCredito} corteAbierto={!!corteAbierto} deshabilitado={cart.length === 0} />

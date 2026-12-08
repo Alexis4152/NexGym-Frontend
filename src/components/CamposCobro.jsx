@@ -1,4 +1,4 @@
-import { BotonesMetodo, EfectivoRecibido, useMetodosPago } from './CobroPos.jsx';
+import { BotonesMetodo, DatosTransferencia, EfectivoRecibido, useMetodosPago } from './CobroPos.jsx';
 import { tx } from '../i18n';
 
 const fmt = (n) => `$${Number(n || 0).toFixed(2)}`;
@@ -30,6 +30,7 @@ export default function CamposCobro({ total, monto, metodoPago, onChange, opcion
   return (
     <div className="space-y-3">
       <BotonesMetodo metodos={metodos} value={metodoPago} onChange={(m) => { if (m !== metodoPago) onChange({ monto: '', metodoPago: m }); }} />
+      <DatosTransferencia metodo={metodoPago} />
       {metodoPago === 'CREDITO' ? children : esEfectivo ? (
         <EfectivoRecibido total={total} value={monto} parcial onChange={(v) => onChange({ monto: v, metodoPago })}
           titulo={tx('¿Con cuánto paga?') + (opcional ? ' (' + tx('opcional') + ')' : '')} />

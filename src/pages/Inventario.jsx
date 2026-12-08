@@ -10,6 +10,7 @@ import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 import CamposTopeDescuento from '../components/CamposTopeDescuento.jsx';
+import MovimientosInventario from '../components/MovimientosInventario.jsx';
 import { prepararImagen, errorSubirImagen, TIPOS_IMAGEN, MAX_IMAGE_MB } from '../utils/imagenes.js';
 
 const emptyForm = {
@@ -22,6 +23,7 @@ const emptyForm = {
 const MAXIMO_FOTOS = 3;
 
 export default function Inventario() {
+  const [tab, setTab] = useState('articulos');
   const [pageData, setPageData] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
@@ -292,9 +294,29 @@ export default function Inventario() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-bold text-gray-800">Inventario</h1>
-        {puedeCrear && <button className="btn-primary" onClick={openCreate}>+ Nuevo articulo</button>}
+        {tab === 'articulos' && puedeCrear && <button className="btn-primary" onClick={openCreate}>+ Nuevo articulo</button>}
       </div>
 
+      <div className="flex gap-1 mb-6 border-b border-gray-200">
+        {[{ id: 'articulos', label: 'Artículos' }, { id: 'movimientos', label: 'Movimientos' }].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={'px-4 py-2 text-sm font-medium -mb-px border-b-2 transition-colors ' +
+              (tab === t.id ? 'border-brand-600 text-brand-700' : 'border-transparent text-gray-500 hover:text-gray-700')}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'movimientos' && (
+        <MovimientosInventario sucursales={sucursales} veTodasLasSucursales={veTodasLasSucursales} />
+      )}
+
+      {tab === 'articulos' && (
+      <>
       <div className="relative mb-4 max-w-md">
         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none">📷</span>
         <input
@@ -391,6 +413,8 @@ export default function Inventario() {
           size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={pageData.totalElements}
         />
       </div>
+      </>
+      )}
 
       {modal && (
         <Modal title={modal.editing ? 'Editar articulo' : 'Nuevo articulo'} onClose={() => setModal(null)} wide>

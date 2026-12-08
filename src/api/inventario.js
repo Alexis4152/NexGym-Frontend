@@ -6,6 +6,13 @@ export const createCategoriaInventario = (data) => api.post('/inventario/categor
 export const listArticulos = (q = '', page = 0, size = 20, categoriaId = '', soloStockBajo = false, sucursalId = '') =>
   api.get('/inventario/articulos', { params: { q: q || undefined, categoriaId: categoriaId || undefined, soloStockBajo, sucursalId: sucursalId || undefined, page, size } });
 export const listStockBajo = (sucursalId = '') => api.get('/inventario/articulos/stock-bajo', { params: { sucursalId: sucursalId || undefined } });
+export const listMovimientos = ({ q = '', tipo = '', desde = '', hasta = '', sucursalId = '', page = 0, size = 20 } = {}) =>
+  api.get('/inventario/movimientos', {
+    params: {
+      q: q || undefined, tipo: tipo || undefined, desde: desde || undefined, hasta: hasta || undefined,
+      sucursalId: sucursalId || undefined, page, size,
+    },
+  });
 export const buscarArticuloPorCodigoBarras = (codigo, sucursalId = '') =>
   api.get(`/inventario/articulos/por-codigo/${encodeURIComponent(codigo)}`, { params: { sucursalId: sucursalId || undefined } });
 export const buscarEnOtrasSucursales = (q) =>

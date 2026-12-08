@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import PrivateRoute from './components/PrivateRoute.jsx';
+import CuentaDesactivadaModal from './components/CuentaDesactivadaModal.jsx';
 
 import Login from './pages/Login.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
@@ -56,6 +57,8 @@ import Mantenimiento from './pages/Mantenimiento.jsx';
 
 export default function App() {
   return (
+    <>
+    <CuentaDesactivadaModal />
     <Routes>
       {/* Publicas */}
       <Route path="/login" element={<Login />} />
@@ -176,5 +179,6 @@ export default function App() {
         <Route path="/mis-solicitudes-arco" element={<PrivateRoute><MisSolicitudesArco /></PrivateRoute>} />
       </Route>
     </Routes>
+    </>
   );
 }

@@ -405,6 +405,13 @@ export default function Layout() {
             <span className="font-semibold text-gray-800 truncate">{nombreCentro}</span>
           </div>
           <div className="flex-1" />
+          {centroActual?.catalogoPublicoActivo && centroActual?.slugPublico && (
+            <button type="button"
+              onClick={() => window.open(`${window.location.origin}/tienda/${centroActual.slugPublico}`, '_blank', 'noopener')}
+              title={tx('Tienda en línea')} aria-label={tx('Tienda en línea')} className={ICON_BTN}>
+              <Icono d={IC.tienda} />
+            </button>
+          )}
           <button type="button" onClick={() => setLang(LANG === 'es' ? 'en' : 'es')}
             title={LANG === 'es' ? 'English' : 'Español'} aria-label={LANG === 'es' ? 'Switch to English' : 'Cambiar a español'}
             className={ICON_BTN + ' text-xs font-bold tracking-wide'}>
@@ -422,7 +429,9 @@ export default function Layout() {
             onLogout={handleLogout}
           />
         </header>
-        <main ref={mainRef} className="flex-1 overflow-y-auto p-6">
+        {/* pb extra cuando esta el boton flotante "Entrada" (abajo a la derecha), para que la
+            paginacion y el contenido no queden debajo de el. */}
+        <main ref={mainRef} className={'flex-1 overflow-y-auto p-6 ' + (hasSection('ASISTENCIA') ? 'pb-28' : '')}>
           <Outlet />
         </main>
         {hasSection('ASISTENCIA') && <AvisosEntrada />}
@@ -445,6 +454,7 @@ const IC = {
   salir: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
   centro: ['M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z', 'M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2', 'M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2', 'M10 6h4', 'M10 10h4', 'M10 14h4', 'M10 18h4'],
   sucursal: ['m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M9 22V12h6v10'],
+  tienda: ['M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z', 'M3 6h18', 'M16 10a4 4 0 0 1-8 0'],
 };
 
 export function Icono({ d, className = 'h-[18px] w-[18px]' }) {

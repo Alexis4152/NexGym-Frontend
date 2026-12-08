@@ -943,7 +943,7 @@ export default function PublicApartar() {
                 ) : (
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {planes.map((p) => (
-                      <div key={p.id} className={'card ' + (p.imagenUrl ? 'overflow-hidden' : 'border-t-2 border-t-brand-300')}>
+                      <div key={p.id} className={'card flex flex-col h-full ' + (p.imagenUrl ? 'overflow-hidden' : 'border-t-2 border-t-brand-300')}>
                         {p.imagenUrl && (
                           <img src={p.imagenUrl} alt="" className="-mx-6 -mt-6 mb-3 w-[calc(100%+3rem)] max-w-none h-40 object-cover" />
                         )}
@@ -955,9 +955,11 @@ export default function PublicApartar() {
                             {textoDisponibilidadPublica(p)}
                           </p>
                         )}
-                        <button type="button" className="btn-primary text-xs w-full mt-3" disabled={planLleno(p) || metodosAnticipo.length === 0} onClick={() => abrirApartarPlan(p)}>
-                          {planLleno(p) ? 'Cupo lleno' : metodosAnticipo.length === 0 ? 'Disponible en el centro' : 'Apartar este plan'}
-                        </button>
+                        <div className="mt-auto pt-3">
+                          <button type="button" className="btn-primary text-xs w-full" disabled={planLleno(p) || metodosAnticipo.length === 0} onClick={() => abrirApartarPlan(p)}>
+                            {planLleno(p) ? 'Cupo lleno' : metodosAnticipo.length === 0 ? 'Disponible en el centro' : 'Apartar este plan'}
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

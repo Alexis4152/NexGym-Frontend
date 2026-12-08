@@ -30,6 +30,61 @@ export function useMetodosPago(permitirCredito = false) {
   return metodosDePago(!!centro?.apartadosPagoTarjeta, permitirCredito && !!centro?.creditosActivo && hasPermiso('CREDITOS_OTORGAR'));
 }
 
+/** Datos bancarios del centro (mismos que la tienda en línea), traídos solo con getCentroActual:
+ *  no hace falta pasarlos por props. null mientras carga o si el centro no tiene cuenta. */
+export function useDatosTransferencia() {
+  const [datos, setDatos] = useState(null);
+  useEffect(() => {
+    getCentroActual().then(({ data }) => setDatos(data.data?.transferencia || null)).catch(() => {});
+  }, []);
+  return datos;
+}
+
+function FilaTransferencia({ etiqueta, valor, copiable }) {
+  const [copiado, setCopiado] = useState(false);
+  const copiar = () => navigator.clipboard?.writeText(valor)
+    .then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500); }).catch(() => {});
+  return (
+    <div className="flex justify-between items-center gap-3">
+      <span className="text-brand-800/80 shrink-0">{etiqueta}</span>
+      <span className="flex items-center gap-2 min-w-0">
+        <span className="font-semibold text-brand-900 truncate">{valor}</span>
+        {copiable && (
+          <button type="button" onClick={copiar} className="text-xs text-brand-700 font-semibold shrink-0 hover:underline">
+            {copiado ? tx('¡Copiado!') : tx('Copiar')}
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Panel informativo (solo lectura) con la cuenta del centro para que quien cobra se la dé al
+ * cliente cuando el pago es por transferencia. Se muestra solo si metodo === 'TRANSFERENCIA' y
+ * el centro tiene datos capturados; si no, no aparece nada. No valida ni registra el pago.
+ */
+export function DatosTransferencia({ metodo }) {
+  const datos = useDatosTransferencia();
+  if (metodo !== 'TRANSFERENCIA' || !datos) return null;
+  const filas = [
+    ['Banco', datos.banco, false],
+    ['Titular', datos.titular, false],
+    ['CLABE', datos.clabe, true],
+    ['Cuenta o tarjeta', datos.cuenta, true],
+  ].filter((f) => f[1]);
+  if (filas.length === 0) return null;
+  return (
+    <div className="bg-brand-50 border border-brand-200 rounded-lg px-3 py-2 text-sm space-y-1">
+      <p className="font-semibold text-brand-900">{tx('Datos para la transferencia (compártelos con el cliente)')}</p>
+      {filas.map(([etiqueta, valor, copiable]) => (
+        <FilaTransferencia key={etiqueta} etiqueta={tx(etiqueta)} valor={valor} copiable={copiable} />
+      ))}
+      {datos.instrucciones && <p className="text-xs text-brand-800/90 pt-1 whitespace-pre-line">{datos.instrucciones}</p>}
+    </div>
+  );
+}
+
 export function BotonesMetodo({ metodos, value, onChange }) {
   return (
     <div>

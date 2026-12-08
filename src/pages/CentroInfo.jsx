@@ -316,11 +316,17 @@ export default function CentroInfo() {
         <h2 className="font-semibold text-gray-800">Caja</h2>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Cierre automatico de cortes (hora)</label>
-          <input type="time" className="input w-40" value={form.horaCierreAutomaticoCorte ? form.horaCierreAutomaticoCorte.slice(0, 5) : ''}
-            onChange={(e) => setForm({ ...form, horaCierreAutomaticoCorte: e.target.value || null })} />
+          {isSuperAdmin ? (
+            <input type="time" className="input w-40" value={form.horaCierreAutomaticoCorte ? form.horaCierreAutomaticoCorte.slice(0, 5) : ''}
+              onChange={(e) => setForm({ ...form, horaCierreAutomaticoCorte: e.target.value || null })} />
+          ) : (
+            <input type="time" className="input w-40 bg-gray-100 text-gray-500" disabled
+              value={form.horaCierreAutomaticoCorte ? form.horaCierreAutomaticoCorte.slice(0, 5) : ''} />
+          )}
           <p className="text-xs text-gray-400 mt-1">
             Si al llegar esta hora alguien dejo un corte de caja abierto, el sistema lo cierra solo (sin contar: se entrega el efectivo esperado, marcado como "Sistema").
-            Vacio = desactivado.
+            Vacio = desactivado. {!isSuperAdmin && <span className="text-gray-500">Solo el super administrador puede cambiar esta hora.</span>}
+            {' '}Si la hora es de madrugada (antes de las 4:00 a.m.), el reporte corresponde al dia anterior trabajado.
           </p>
         </div>
         <label className="flex items-start gap-2 cursor-pointer">
