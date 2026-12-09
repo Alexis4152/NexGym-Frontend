@@ -9,6 +9,9 @@ export const generarQrDataUrl = (texto) => QRCode.toDataURL(texto, { width: 240,
  * Hoja A4 con el nombre arriba y el QR centrado; el archivo se llama "QR - <nombre>.pdf".
  */
 export async function descargarQrPdf(qrDataUrl, nombre) {
+  if (!qrDataUrl || typeof qrDataUrl !== 'string' || !qrDataUrl.startsWith('data:image')) {
+    throw new Error('El código QR aún no está listo');
+  }
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const ancho = doc.internal.pageSize.getWidth();

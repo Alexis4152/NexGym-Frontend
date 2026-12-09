@@ -37,7 +37,7 @@ export default function AlumnoDetalle() {
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (alumno?.codigoQr) generarQrDataUrl(alumno.codigoQr).then(setQrImagen);
+    if (alumno?.codigoQr) generarQrDataUrl(alumno.codigoQr).then(setQrImagen).catch(() => setQrImagen(null));
     else setQrImagen(null);
   }, [alumno?.codigoQr]);
 
@@ -67,9 +67,16 @@ export default function AlumnoDetalle() {
 
   async function handleImprimirQr() {
     try {
-      await descargarQrPdf(qrImagen, alumno.nombre);
+      // Si el data URL todavia no esta listo (o el QR se acaba de regenerar), lo generamos al vuelo.
+      const img = qrImagen || (alumno?.codigoQr ? await generarQrDataUrl(alumno.codigoQr) : null);
+      if (!img) {
+        notify(tx('Este alumno no tiene un código QR. Regenéralo primero.'), 'error');
+        return;
+      }
+      await descargarQrPdf(img, alumno.nombre);
     } catch (err) {
-      notify(tx('No se pudo generar el PDF'), 'error');
+      console.error('Error al generar el PDF del QR:', err);
+      notify(err?.message ? `${tx('No se pudo generar el PDF')}: ${err.message}` : tx('No se pudo generar el PDF'), 'error');
     }
   }
 
