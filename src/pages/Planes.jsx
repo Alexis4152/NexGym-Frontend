@@ -100,6 +100,26 @@ export default function Planes() {
     && (planForm.accesoCompleto || planForm.disciplinaIds.includes(d.id)));
   const hayMixtas = mixtasDelPlan.length > 0;
 
+  // Un plan "por clases" (paquete de clases o pase) no puede incluir disciplinas de SOLO acceso
+  // libre: esas no tienen clases que consumir. Un plan por periodo/personalizado no tiene esa
+  // restriccion (una mensualidad puede cubrir clases ilimitadas o acceso libre).
+  const planPorClases = planForm.tipoPlan === 'POR_CLASES' || planForm.tipoPlan === 'PASE';
+  const disciplinaIncompatible = (d) => planPorClases && d.modalidad === 'ACCESO_LIBRE';
+  const faltaDisciplina = !planForm.accesoCompleto && planForm.disciplinaIds.length === 0;
+
+  // Al cambiar el tipo de plan, quita las disciplinas que ya no apliquen (p. ej. pasar a "por clases"
+  // deselecciona las de solo acceso libre).
+  function cambiarTipoPlan(tipoPlan) {
+    const porClases = tipoPlan === 'POR_CLASES' || tipoPlan === 'PASE';
+    setPlanForm((f) => ({
+      ...f,
+      tipoPlan,
+      disciplinaIds: porClases
+        ? f.disciplinaIds.filter((id) => disciplinas.find((d) => d.id === id)?.modalidad !== 'ACCESO_LIBRE')
+        : f.disciplinaIds,
+    }));
+  }
+
   function openCreatePlan() {
     setPlanForm(emptyPlanForm);
     reiniciarImagen();
@@ -255,7 +275,7 @@ export default function Planes() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
-                <select className="input" value={planForm.tipoPlan} onChange={(e) => setPlanForm({ ...planForm, tipoPlan: e.target.value })}>
+                <select className="input" value={planForm.tipoPlan} onChange={(e) => cambiarTipoPlan(e.target.value)}>
                   {TIPOS_PLAN.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
               </div>
@@ -311,15 +331,30 @@ export default function Planes() {
             {!planForm.accesoCompleto && (
               <>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Disciplinas permitidas</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Disciplinas permitidas <span className="text-red-500">*</span></label>
                   <div className="flex flex-wrap gap-2">
-                    {disciplinas.map((d) => (
-                      <button type="button" key={d.id} onClick={() => toggleDisciplinaPlan(d.id)}
-                        className={'px-3 py-1 rounded-full text-xs border ' + (planForm.disciplinaIds.includes(d.id) ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-600 border-gray-300')}>
-                        {d.icono} {d.nombre}
-                      </button>
-                    ))}
+                    {disciplinas.map((d) => {
+                      const incompatible = disciplinaIncompatible(d);
+                      const sel = planForm.disciplinaIds.includes(d.id);
+                      return (
+                        <button type="button" key={d.id} disabled={incompatible}
+                          onClick={() => toggleDisciplinaPlan(d.id)}
+                          title={incompatible ? 'Es de solo acceso libre: no aplica a un plan por clases' : ''}
+                          className={'px-3 py-1 rounded-full text-xs border ' + (incompatible
+                            ? 'opacity-40 cursor-not-allowed line-through bg-gray-50 border-gray-200 text-gray-400'
+                            : sel ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-600 border-gray-300')}>
+                          {d.icono} {d.nombre}
+                        </button>
+                      );
+                    })}
+                    {disciplinas.length === 0 && <p className="text-xs text-gray-400">No hay disciplinas activas. Crea una primero.</p>}
                   </div>
+                  <p className="text-xs text-gray-400 mt-1">
+                    {planPorClases
+                      ? 'Un plan por clases solo admite disciplinas con clases; las de solo acceso libre aparecen deshabilitadas.'
+                      : 'Un plan por periodo puede cubrir disciplinas de clases (ilimitadas) o de acceso libre.'}
+                  </p>
+                  {faltaDisciplina && <p className="text-xs text-red-500 mt-1">Selecciona al menos una disciplina.</p>}
                 </div>
                 {planForm.disciplinaIds.length > 0 && (
                   <div>
@@ -372,7 +407,7 @@ export default function Planes() {
             </div>
             <CamposTopeDescuento monto={planForm.descuentoMaximoMonto} porcentaje={planForm.descuentoMaximoPorcentaje}
               onChange={({ monto, porcentaje }) => setPlanForm({ ...planForm, descuentoMaximoMonto: monto, descuentoMaximoPorcentaje: porcentaje })} />
-            <button className="btn-primary w-full mt-2">{modalPlan.editing ? 'Guardar cambios' : 'Crear plan'}</button>
+            <button className="btn-primary w-full mt-2" disabled={faltaDisciplina}>{modalPlan.editing ? 'Guardar cambios' : 'Crear plan'}</button>
           </form>
         </Modal>
       )}
