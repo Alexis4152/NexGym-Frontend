@@ -4,28 +4,49 @@ import { useEffect, useState } from 'react';
 import * as proveedoresApi from '../api/proveedores';
 import * as comprasApi from '../api/compras';
 import * as inventarioApi from '../api/inventario';
+import * as sucursalesApi from '../api/sucursales';
 import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 
-const emptyItem = { articuloId: '', descripcion: '', cantidad: 1, costoUnitario: '' };
+const emptyItem = { sucursalId: '', articuloId: '', descripcion: '', cantidad: 1, costoUnitario: '' };
+const emptyForm = { proveedorId: '', fechaPlaneada: '', notas: '', metodoPago: 'EFECTIVO', efectivoDeCaja: 'CAJA', cajaId: '' };
+
+const METODOS = [
+  { value: 'EFECTIVO', label: 'Efectivo' },
+  { value: 'TRANSFERENCIA', label: 'Transferencia' },
+  { value: 'TARJETA', label: 'Tarjeta' },
+];
+const metodoLabel = (m) => METODOS.find((x) => x.value === m)?.label || m || '-';
+const ESTADOS = {
+  PENDIENTE: { label: 'Por recibir', clase: 'bg-amber-100 text-amber-700' },
+  PLANEADA: { label: 'Planeada', clase: 'bg-slate-100 text-slate-700' },
+  RECIBIDA: { label: 'Recibida', clase: 'bg-emerald-100 text-emerald-700' },
+  REALIZADA: { label: 'Recibida', clase: 'bg-emerald-100 text-emerald-700' },
+  CANCELADA: { label: 'Cancelada', clase: 'bg-red-100 text-red-700' },
+};
+const recibida = (estado) => estado === 'RECIBIDA' || estado === 'REALIZADA';
 
 export default function Compras() {
   const [proveedores, setProveedores] = useState([]);
+  const [sucursales, setSucursales] = useState([]);
+  const [articulos, setArticulos] = useState([]);
+  const [cajas, setCajas] = useState([]);
   const [comprasPage, setComprasPage] = useState({ content: [], totalPages: 0, totalElements: 0 });
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
   const compras = comprasPage.content;
-  const [articulos, setArticulos] = useState([]);
   const [modalCompra, setModalCompra] = useState(false);
-  const [compraForm, setCompraForm] = useState({ proveedorId: '', fechaPlaneada: '', notas: '' });
+  const [modalDetalle, setModalDetalle] = useState(null);
+  const [form, setForm] = useState(emptyForm);
   const [items, setItems] = useState([{ ...emptyItem }]);
   const { notify, confirmDialog } = useNotify();
 
   useEffect(() => {
     proveedoresApi.listProveedores(0, 100).then(({ data }) => setProveedores(data.data.content));
-    inventarioApi.listArticulos('', 0, 200).then(({ data }) => setArticulos(data.data.content));
+    inventarioApi.listArticulos('', 0, 500).then(({ data }) => setArticulos(data.data.content));
+    sucursalesApi.listSucursalesActivas().then(({ data }) => setSucursales(data.data));
   }, []);
 
   useEffect(() => {
@@ -37,52 +58,69 @@ export default function Compras() {
     comprasApi.listCompras(page, size).then(({ data }) => setComprasPage(data.data));
   }
 
+  function abrirNueva() {
+    setForm(emptyForm);
+    setItems([{ ...emptyItem }]);
+    comprasApi.cajasConCorte().then(({ data }) => setCajas(data.data)).catch(() => setCajas([]));
+    setModalCompra(true);
+  }
+
   function updateItem(i, patch) {
     setItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
   }
-  function addItem() {
-    setItems((prev) => [...prev, { ...emptyItem }]);
-  }
-  function removeItem(i) {
-    setItems((prev) => prev.filter((_, idx) => idx !== i));
-  }
+  const addItem = () => setItems((prev) => [...prev, { ...emptyItem }]);
+  const removeItem = (i) => setItems((prev) => prev.filter((_, idx) => idx !== i));
 
-  async function handleCrearCompra(e) {
+  const total = items.reduce((s, it) => s + Number(it.cantidad || 0) * Number(it.costoUnitario || 0), 0);
+  const efectivoDeCaja = form.metodoPago === 'EFECTIVO' && form.efectivoDeCaja === 'CAJA';
+
+  async function handleCrear(e) {
     e.preventDefault();
-    if (!compraForm.proveedorId || items.some((it) => !it.descripcion || !it.costoUnitario)) {
-      notify('Completa proveedor y todos los articulos', 'error');
-      return;
-    }
-    const total = items.reduce((s, it) => s + Number(it.cantidad) * Number(it.costoUnitario), 0);
-    const proveedor = proveedores.find((p) => String(p.id) === String(compraForm.proveedorId))?.nombre || '';
+    if (!form.proveedorId) { notify('Elige el proveedor', 'error'); return; }
+    if (items.some((it) => !it.sucursalId)) { notify('Elige la sucursal de cada línea', 'error'); return; }
+    if (items.some((it) => !it.descripcion || !it.costoUnitario)) { notify('Completa descripción y costo de cada artículo', 'error'); return; }
+    if (efectivoDeCaja && !form.cajaId) { notify('Elige la caja de la que sale el efectivo', 'error'); return; }
+    const proveedor = proveedores.find((p) => String(p.id) === String(form.proveedorId))?.nombre || '';
+    const origen = form.metodoPago !== 'EFECTIVO' ? metodoLabel(form.metodoPago)
+      : efectivoDeCaja ? `efectivo de ${cajas.find((c) => String(c.cajaId) === String(form.cajaId))?.cajaNombre || 'caja'}`
+      : 'efectivo propio';
     if (!(await confirmarAccion(confirmDialog,
-      `¿Registrar la compra a ${proveedor} por $${total.toFixed(2)} (${items.length} artículo(s))?`,
+      `¿Registrar la compra a ${proveedor} por $${total.toFixed(2)} (${items.length} línea(s)), pagada con ${origen}?`,
       { title: 'Confirmar compra', confirmLabel: 'Sí, registrar' }))) return;
     try {
       await comprasApi.createCompra({
-        ...compraForm,
-        items: items.map((it) => ({ ...it, articuloId: it.articuloId || null, cantidad: Number(it.cantidad), costoUnitario: Number(it.costoUnitario) })),
+        proveedorId: form.proveedorId,
+        fechaPlaneada: form.fechaPlaneada || null,
+        notas: form.notas,
+        metodoPago: form.metodoPago,
+        efectivoDeCaja: form.metodoPago === 'EFECTIVO' ? efectivoDeCaja : null,
+        cajaId: efectivoDeCaja ? Number(form.cajaId) : null,
+        items: items.map((it) => ({
+          articuloId: it.articuloId || null,
+          sucursalId: Number(it.sucursalId),
+          descripcion: it.descripcion,
+          cantidad: Number(it.cantidad),
+          costoUnitario: Number(it.costoUnitario),
+        })),
       });
-      notify('Compra registrada', 'success');
+      notify('Compra registrada. El stock entra cuando la recibas.', 'success');
       setModalCompra(false);
-      setCompraForm({ proveedorId: '', fechaPlaneada: '', notas: '' });
-      setItems([{ ...emptyItem }]);
       loadCompras();
     } catch (err) {
       notify(err.response?.data?.message || 'No se pudo registrar la compra', 'error');
     }
   }
 
-  async function handleMarcarRealizada(id) {
+  async function handleRecibir(c) {
     if (!(await confirmarAccion(confirmDialog,
-      '¿Marcar la compra como realizada? Se sumará al inventario y se registrará el egreso en caja.',
-      { title: 'Confirmar compra realizada', confirmLabel: 'Sí, marcar' }))) return;
+      '¿Recibir la compra? Se sumará el stock a cada sucursal indicada (los artículos nuevos se crearán).',
+      { title: 'Recibir compra', confirmLabel: 'Sí, recibir' }))) return;
     try {
-      await comprasApi.marcarCompraRealizada(id);
-      notify('Compra marcada como realizada: se actualizo inventario y caja', 'success');
+      await comprasApi.recibirCompra(c.id);
+      notify('Compra recibida: inventario actualizado', 'success');
       loadCompras();
     } catch (err) {
-      notify(err.response?.data?.message || 'No se pudo marcar la compra', 'error');
+      notify(err.response?.data?.message || 'No se pudo recibir la compra', 'error');
     }
   }
 
@@ -90,87 +128,214 @@ export default function Compras() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl font-bold text-gray-800">Compras</h1>
-        <button className="btn-primary" onClick={() => setModalCompra(true)}>+ Compra</button>
+        <button className="btn-primary" onClick={abrirNueva}>+ Compra</button>
       </div>
 
       <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b border-gray-100">
-                <th className="py-2">Proveedor</th>
-                <th>Estado</th>
-                <th>Fecha planeada</th>
-                <th className="text-right">Total</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {compras.map((c) => (
-                <tr key={c.id} className="border-b border-gray-50">
-                  <td className="py-2 text-gray-800">{c.proveedorNombre}</td>
-                  <td className="text-gray-600">{c.estado}</td>
-                  <td className="text-gray-500">{c.fechaPlaneada || '-'}</td>
-                  <td className="text-right font-medium">${Number(c.total).toFixed(2)}</td>
-                  <td className="text-right">
-                    {c.estado !== 'REALIZADA' && (
-                      <IconButton icon={CheckCircleIcon} label="Marcar realizada" variant="success" onClick={() => handleMarcarRealizada(c.id)} />
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-gray-500 border-b border-gray-100">
+              <th className="py-2">Proveedor</th>
+              <th>Estado</th>
+              <th>Pago</th>
+              <th>Fecha planeada</th>
+              <th className="text-right">Total</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {compras.map((c) => (
+              <tr key={c.id} className="border-b border-gray-50">
+                <td className="py-2 text-gray-800">{c.proveedorNombre}</td>
+                <td>
+                  <span className={'inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ' + (ESTADOS[c.estado]?.clase || 'bg-slate-100 text-slate-700')}>
+                    {ESTADOS[c.estado]?.label || c.estado}
+                  </span>
+                </td>
+                <td className="text-gray-600">
+                  {metodoLabel(c.metodoPago)}
+                  {c.metodoPago === 'EFECTIVO' && (c.efectivoDeCaja ? ` · ${c.cajaNombre || 'caja'}` : ' · propio')}
+                </td>
+                <td className="text-gray-500">{c.fechaPlaneada || '-'}</td>
+                <td className="text-right font-medium">${Number(c.total).toFixed(2)}</td>
+                <td className="text-right">
+                  <div className="inline-flex gap-1.5 justify-end">
+                    <button className="btn-chip" onClick={() => setModalDetalle(c)}>Ver detalle</button>
+                    {!recibida(c.estado) && c.estado !== 'CANCELADA' && (
+                      <IconButton icon={CheckCircleIcon} label="Recibir" variant="success" onClick={() => handleRecibir(c)} />
                     )}
-                  </td>
-                </tr>
-              ))}
-              {compras.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-gray-400">Sin compras registradas</td></tr>}
-            </tbody>
-          </table>
-          <Pagination
-            page={page} totalPages={comprasPage.totalPages} onChange={setPage}
-            size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={comprasPage.totalElements}
-          />
-        </div>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {compras.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-gray-400">Sin compras registradas</td></tr>}
+          </tbody>
+        </table>
+        <Pagination
+          page={page} totalPages={comprasPage.totalPages} onChange={setPage}
+          size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={comprasPage.totalElements}
+        />
+      </div>
 
       {modalCompra && (
         <Modal title="Nueva compra" onClose={() => setModalCompra(false)} wide>
-          <form onSubmit={handleCrearCompra} className="space-y-3">
+          <form onSubmit={handleCrear} className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Proveedor</label>
-                <select className="input" value={compraForm.proveedorId} onChange={(e) => setCompraForm({ ...compraForm, proveedorId: e.target.value })}>
+                <select className="input" value={form.proveedorId} onChange={(e) => setForm({ ...form, proveedorId: e.target.value })}>
                   <option value="">Selecciona...</option>
                   {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Fecha planeada</label>
-                <input type="date" className="input" value={compraForm.fechaPlaneada} onChange={(e) => setCompraForm({ ...compraForm, fechaPlaneada: e.target.value })} />
+                <label className="block text-sm font-medium text-gray-700 mb-1">Fecha planeada (opcional)</label>
+                <input type="date" className="input" value={form.fechaPlaneada} onChange={(e) => setForm({ ...form, fechaPlaneada: e.target.value })} />
               </div>
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-sm font-medium text-gray-700">Articulos</label>
-                <button type="button" className="btn-chip" onClick={addItem}>+ Agregar linea</button>
-              </div>
-              <div className="space-y-2">
-                {items.map((it, i) => (
-                  <div key={i} className="grid grid-cols-12 gap-2 items-center">
-                    <select className="input col-span-4" value={it.articuloId} onChange={(e) => {
-                      const art = articulos.find((a) => String(a.id) === e.target.value);
-                      updateItem(i, { articuloId: e.target.value, descripcion: art ? art.nombre : it.descripcion });
-                    }}>
-                      <option value="">(Nuevo articulo)</option>
-                      {articulos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-                    </select>
-                    <input maxLength={200} className="input col-span-4" placeholder="Descripcion" value={it.descripcion} onChange={(e) => updateItem(i, { descripcion: e.target.value })} />
-                    <input max="2147483647" className="input col-span-2" type="number" min="1" value={it.cantidad} onChange={(e) => updateItem(i, { cantidad: e.target.value })} />
-                    <input min="0" max="99999999.99" className="input col-span-2" type="number" step="0.01" placeholder="Costo" value={it.costoUnitario} onChange={(e) => updateItem(i, { costoUnitario: e.target.value })} />
-                    {items.length > 1 && (
-                      <button type="button" className="btn-chip-peligro col-span-12 justify-self-start" onClick={() => removeItem(i)}>Quitar</button>
-                    )}
-                  </div>
+            {/* Pago / origen del dinero */}
+            <div className="rounded-lg border border-gray-200 p-3 space-y-2">
+              <p className="text-sm font-medium text-gray-800">¿Cómo se pagó esta compra?</p>
+              <div className="grid grid-cols-3 gap-2">
+                {METODOS.map((m) => (
+                  <button type="button" key={m.value}
+                    onClick={() => setForm({ ...form, metodoPago: m.value })}
+                    className={'rounded-lg border px-3 py-2 text-sm ' + (form.metodoPago === m.value ? 'border-brand-500 ring-1 ring-brand-500 bg-brand-50 text-brand-700' : 'border-gray-200 text-gray-600')}>
+                    {m.label}
+                  </button>
                 ))}
               </div>
+              {form.metodoPago === 'EFECTIVO' && (
+                <div className="space-y-2 pt-1">
+                  <div className="flex gap-4 text-sm">
+                    <label className="flex items-center gap-2">
+                      <input type="radio" name="origen" checked={form.efectivoDeCaja === 'CAJA'} onChange={() => setForm({ ...form, efectivoDeCaja: 'CAJA' })} />
+                      Dinero de una caja
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input type="radio" name="origen" checked={form.efectivoDeCaja === 'PROPIO'} onChange={() => setForm({ ...form, efectivoDeCaja: 'PROPIO', cajaId: '' })} />
+                      Dinero propio (externo)
+                    </label>
+                  </div>
+                  {efectivoDeCaja && (
+                    cajas.length > 0 ? (
+                      <select className="input" value={form.cajaId} onChange={(e) => setForm({ ...form, cajaId: e.target.value })}>
+                        <option value="">Elige la caja...</option>
+                        {cajas.map((c) => <option key={c.cajaId} value={c.cajaId}>{c.cajaNombre}{c.sucursalNombre ? ` · ${c.sucursalNombre}` : ''}</option>)}
+                      </select>
+                    ) : (
+                      <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
+                        No hay cajas con corte abierto. Abre un corte o paga con dinero propio/transferencia.
+                      </p>
+                    )
+                  )}
+                  <p className="text-xs text-gray-400">
+                    {efectivoDeCaja
+                      ? 'Se registrará como gasto en el corte de esa caja (deberá cuadrar con el efectivo disponible).'
+                      : 'No afecta ninguna caja, pero sí se cuenta como gasto del negocio en los reportes.'}
+                  </p>
+                </div>
+              )}
+              {form.metodoPago !== 'EFECTIVO' && (
+                <p className="text-xs text-gray-400">No afecta ninguna caja; se registra como gasto del negocio en los reportes.</p>
+              )}
             </div>
-            <button className="btn-primary w-full mt-2">Registrar compra</button>
+
+            {/* Líneas de la compra */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-gray-700">Artículos (define a qué sucursal va cada cantidad)</label>
+                <button type="button" className="btn-chip" onClick={addItem}>+ Agregar línea</button>
+              </div>
+              <div className="space-y-2">
+                {items.map((it, i) => {
+                  const articulosSuc = articulos.filter((a) => String(a.sucursalId) === String(it.sucursalId));
+                  return (
+                    <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                      <select className="input col-span-3" value={it.sucursalId}
+                        onChange={(e) => updateItem(i, { sucursalId: e.target.value, articuloId: '' })}>
+                        <option value="">Sucursal...</option>
+                        {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                      </select>
+                      <select className="input col-span-3" value={it.articuloId} disabled={!it.sucursalId}
+                        onChange={(e) => {
+                          const art = articulosSuc.find((a) => String(a.id) === e.target.value);
+                          updateItem(i, { articuloId: e.target.value, descripcion: art ? art.nombre : it.descripcion });
+                        }}>
+                        <option value="">(Nuevo artículo)</option>
+                        {articulosSuc.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                      </select>
+                      <input maxLength={200} className="input col-span-2" placeholder="Descripción" value={it.descripcion} onChange={(e) => updateItem(i, { descripcion: e.target.value })} />
+                      <input max="2147483647" className="input col-span-2" type="number" min="1" placeholder="Cant." value={it.cantidad} onChange={(e) => updateItem(i, { cantidad: e.target.value })} />
+                      <input min="0" max="99999999.99" className="input col-span-2" type="number" step="0.01" placeholder="Costo" value={it.costoUnitario} onChange={(e) => updateItem(i, { costoUnitario: e.target.value })} />
+                      {items.length > 1 && (
+                        <button type="button" className="btn-chip-peligro col-span-12 justify-self-start" onClick={() => removeItem(i)}>Quitar línea</button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-right text-sm text-gray-700 mt-2">Total: <strong>${total.toFixed(2)}</strong></p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Notas (opcional)</label>
+              <textarea maxLength={500} rows={2} className="input" value={form.notas} onChange={(e) => setForm({ ...form, notas: e.target.value })} />
+            </div>
+
+            <button className="btn-primary w-full mt-1">Registrar compra</button>
           </form>
+        </Modal>
+      )}
+
+      {modalDetalle && (
+        <Modal title={`Compra #${modalDetalle.id}`} onClose={() => setModalDetalle(null)} wide>
+          <div className="space-y-3 text-sm">
+            <div className="grid grid-cols-2 gap-3">
+              <div><p className="text-xs text-gray-500">Proveedor</p><p className="font-medium text-gray-800">{modalDetalle.proveedorNombre}</p></div>
+              <div><p className="text-xs text-gray-500">Estado</p>
+                <p><span className={'inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ' + (ESTADOS[modalDetalle.estado]?.clase || 'bg-slate-100 text-slate-700')}>{ESTADOS[modalDetalle.estado]?.label || modalDetalle.estado}</span></p>
+              </div>
+              <div><p className="text-xs text-gray-500">Pago</p>
+                <p className="font-medium text-gray-800">{metodoLabel(modalDetalle.metodoPago)}{modalDetalle.metodoPago === 'EFECTIVO' && (modalDetalle.efectivoDeCaja ? ` · ${modalDetalle.cajaNombre || 'caja'}` : ' · propio')}</p>
+              </div>
+              <div><p className="text-xs text-gray-500">Fecha</p><p className="font-medium text-gray-800">{modalDetalle.fechaRealizada || modalDetalle.fechaPlaneada || '-'}</p></div>
+            </div>
+            {!recibida(modalDetalle.estado) && modalDetalle.estado !== 'CANCELADA' && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+                El stock aún no se aplica al inventario. Usa "Recibir" para sumarlo a cada sucursal.
+              </p>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-gray-500 border-b border-gray-100">
+                    <th className="py-1">Artículo</th><th>Sucursal</th><th className="text-center">Cant.</th><th className="text-right">Costo</th><th className="text-right">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {modalDetalle.items.map((it) => (
+                    <tr key={it.id} className="border-b border-gray-50">
+                      <td className="py-1 text-gray-800">{it.descripcion}{!it.articuloId && <span className="text-xs text-brand-600"> (nuevo)</span>}</td>
+                      <td className="text-gray-600">{it.sucursalNombre || '-'}</td>
+                      <td className="text-center">{it.cantidad}</td>
+                      <td className="text-right">${Number(it.costoUnitario).toFixed(2)}</td>
+                      <td className="text-right">${(it.cantidad * Number(it.costoUnitario)).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-right text-base font-semibold text-gray-900">Total: ${Number(modalDetalle.total).toFixed(2)}</p>
+            {modalDetalle.notas && <p className="text-xs text-gray-500">Notas: {modalDetalle.notas}</p>}
+            <div className="flex justify-end gap-2 pt-1">
+              {!recibida(modalDetalle.estado) && modalDetalle.estado !== 'CANCELADA' && (
+                <button className="btn-primary" onClick={() => { const c = modalDetalle; setModalDetalle(null); handleRecibir(c); }}>Recibir</button>
+              )}
+              <button className="btn-secondary" onClick={() => setModalDetalle(null)}>Cerrar</button>
+            </div>
+          </div>
         </Modal>
       )}
     </div>

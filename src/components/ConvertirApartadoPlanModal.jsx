@@ -372,6 +372,7 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
         </div>
 
         <CamposCobro key={modo} total={saldoTrasAnticipo} monto={pagoAdicional} metodoPago={metodoPago} opcional conCredito={modo === 'existente'}
+          creditoAlumnoAutorizado={modo === 'existente' && alumnoSel ? !!alumnoSel.creditoAutorizado : undefined}
           onChange={(v) => { if (v.metodoPago !== metodoPago) setCredito(CREDITO_VACIO); setPagoAdicional(v.monto); setMetodoPago(v.metodoPago); }}>
           {alumnoSel
             ? <PanelCreditoPos total={saldoTrasAnticipo} valor={credito} onChange={setCredito} corteAbierto={!!corteAbierto}

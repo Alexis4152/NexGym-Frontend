@@ -325,6 +325,7 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
         <p className="text-sm text-gray-600">{tx('Total contratado')}: <strong>${totalContratado.toFixed(2)}</strong></p>
       )}
       <CamposCobro total={totalContratado} monto={form.montoPagoInicial} metodoPago={form.metodoPago} opcional conCredito
+        creditoAlumnoAutorizado={alumnoSel ? !!alumnoSel.creditoAutorizado : undefined}
         onChange={({ monto, metodoPago }) => { if (metodoPago !== form.metodoPago) setCredito(CREDITO_VACIO); setForm((f) => ({ ...f, montoPagoInicial: monto, metodoPago })); }}>
         {alumnoSel && planSeleccionado
           ? <PanelCreditoPos key={alumnoSel.id} total={totalContratado} valor={credito} onChange={setCredito} corteAbierto={!!corteAbierto}

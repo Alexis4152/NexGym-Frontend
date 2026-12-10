@@ -2,4 +2,7 @@ import api from './axios';
 
 export const listCompras = (page = 0, size = 20) => api.get('/compras', { params: { page, size } });
 export const createCompra = (data) => api.post('/compras', data);
-export const marcarCompraRealizada = (id) => api.post(`/compras/${id}/marcar-realizada`);
+// Recibir la compra: aplica el stock a cada sucursal y actualiza el inventario.
+export const recibirCompra = (id) => api.post(`/compras/${id}/recibir`);
+// Cajas con corte abierto, para elegir de cuál sale el efectivo.
+export const cajasConCorte = () => api.get('/compras/cajas-con-corte');

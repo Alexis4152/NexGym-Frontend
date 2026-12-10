@@ -140,6 +140,7 @@ export default function RenovarMembresiaForm({ membresia, onSuccess, onCancel })
       <CampoDescuentoPlan plan={plan} value={descuento} onChange={setDescuento} />
       {plan && <p className="text-sm text-gray-600">{tx('Total contratado')}: <strong>${total.toFixed(2)}</strong></p>}
       <CamposCobro total={total} {...cobroForm} opcional conCredito
+        creditoAlumnoAutorizado={membresia.alumnoCreditoAutorizado}
         onChange={(v) => { if (v.metodoPago !== cobroForm.metodoPago) setCredito(CREDITO_VACIO); setCobroForm(v); }}>
         <PanelCreditoPos total={total} valor={credito} onChange={setCredito} corteAbierto={!!corte} deshabilitado={!plan}
           alumnoFijo={{ id: membresia.alumnoId, nombre: membresia.alumnoNombre }} concepto="renovación" />

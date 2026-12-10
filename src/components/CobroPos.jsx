@@ -85,19 +85,33 @@ export function DatosTransferencia({ metodo }) {
   );
 }
 
-export function BotonesMetodo({ metodos, value, onChange }) {
+/**
+ * Botones de método de pago. Si creditoBloqueado es true, el botón "Crédito" se muestra con candado,
+ * deshabilitado, y debajo un aviso para pasar con el administrador (el alumno no tiene crédito habilitado).
+ */
+export function BotonesMetodo({ metodos, value, onChange, creditoBloqueado = false }) {
   return (
     <div>
       <p className="text-xs font-medium text-gray-600 mb-1">{tx('Método de pago')}</p>
       <div className={'grid gap-2 ' + (metodos.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
-        {metodos.map((m) => (
-          <button key={m.value} type="button" aria-pressed={value === m.value} onClick={() => onChange(m.value)}
-            className={'py-2.5 rounded-lg text-sm font-semibold border-2 transition-colors ' + (value === m.value
-              ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50')}>
-            {m.label}
-          </button>
-        ))}
+        {metodos.map((m) => {
+          const bloqueado = creditoBloqueado && m.value === 'CREDITO';
+          return (
+            <button key={m.value} type="button" aria-pressed={value === m.value}
+              disabled={bloqueado} title={bloqueado ? tx('Crédito no habilitado para este alumno.') : undefined}
+              onClick={() => { if (!bloqueado) onChange(m.value); }}
+              className={'py-2.5 rounded-lg text-sm font-semibold border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ' + (value === m.value
+                ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50')}>
+              {bloqueado ? '🔒 ' + tx('Crédito') : m.label}
+            </button>
+          );
+        })}
       </div>
+      {creditoBloqueado && (
+        <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          {tx('Crédito no habilitado para este alumno. Pasa con el administrador para revisarlo.')}
+        </p>
+      )}
     </div>
   );
 }

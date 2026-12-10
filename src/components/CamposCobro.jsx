@@ -24,12 +24,15 @@ export function calcularCobro(total, monto, metodoPago) {
  * Cobro de una membresia con los mismos metodos y billetes que el punto de venta. Lo usan el alta, la
  * renovacion, "Registrar pago" y los apartados. Con conCredito, children es lo que se captura al elegir Crédito.
  */
-export default function CamposCobro({ total, monto, metodoPago, onChange, opcional = false, conCredito = false, children }) {
+export default function CamposCobro({ total, monto, metodoPago, onChange, opcional = false, conCredito = false, creditoAlumnoAutorizado, children }) {
   const metodos = useMetodosPago(conCredito);
   const { esEfectivo, error } = calcularCobro(total, monto, metodoPago);
+  // Si ya elegimos un alumno y NO tiene crédito habilitado, bloqueamos ese método (aviso debajo).
+  const creditoBloqueado = conCredito && creditoAlumnoAutorizado === false;
   return (
     <div className="space-y-3">
-      <BotonesMetodo metodos={metodos} value={metodoPago} onChange={(m) => { if (m !== metodoPago) onChange({ monto: '', metodoPago: m }); }} />
+      <BotonesMetodo metodos={metodos} value={metodoPago} creditoBloqueado={creditoBloqueado}
+        onChange={(m) => { if (m !== metodoPago) onChange({ monto: '', metodoPago: m }); }} />
       <DatosTransferencia metodo={metodoPago} />
       {metodoPago === 'CREDITO' ? children : esEfectivo ? (
         <EfectivoRecibido total={total} value={monto} parcial onChange={(v) => onChange({ monto: v, metodoPago })}

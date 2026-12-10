@@ -7,6 +7,8 @@ export const getCentro = (id) => api.get(`/centros/${id}`);
 export const getCentroActual = () => api.get('/centros/actual');
 export const createCentro = (data) => api.post('/centros', data);
 export const updateCentro = (id, data) => api.put(`/centros/${id}`, data);
+// Tope de sucursales (plan contratado); solo SUPER_ADMIN. limiteSucursales null = sin limite.
+export const setLimiteSucursales = (id, limiteSucursales) => api.put(`/centros/${id}/limite-sucursales`, { limiteSucursales });
 export const uploadLogoCentro = (id, file) => {
   const formData = new FormData();
   formData.append('file', file);

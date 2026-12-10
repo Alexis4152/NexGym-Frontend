@@ -2,6 +2,7 @@ import IconButton from '../components/IconButton.jsx';
 import { PencilIcon, ArchiveIcon } from '../components/icons.jsx';
 import { useEffect, useState } from 'react';
 import * as sucursalesApi from '../api/sucursales';
+import * as centrosApi from '../api/centros';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
@@ -12,6 +13,7 @@ const emptySucursalForm = () => ({ nombre: '', domicilio: domicilioVacio(), nota
 
 export default function Sucursales() {
   const [sucursales, setSucursales] = useState([]);
+  const [limiteSucursales, setLimiteSucursales] = useState(null);
   const [modalSucursal, setModalSucursal] = useState(null);
   const [sucursalForm, setSucursalForm] = useState(emptySucursalForm);
   const [domicilioErrors, setDomicilioErrors] = useState({});
@@ -22,11 +24,15 @@ export default function Sucursales() {
 
   useEffect(() => {
     loadSucursales();
+    centrosApi.getCentroActual().then(({ data }) => setLimiteSucursales(data.data?.limiteSucursales ?? null)).catch(() => {});
   }, []);
 
   function loadSucursales() {
     sucursalesApi.listSucursalesActivas().then(({ data }) => setSucursales(data.data));
   }
+
+  // Tope del plan contratado (lo asigna el super admin). null = sin limite.
+  const enTope = limiteSucursales != null && sucursales.length >= limiteSucursales;
 
   function openCreateSucursal() {
     setSucursalForm(emptySucursalForm());
@@ -88,9 +94,29 @@ export default function Sucursales() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-bold text-gray-800">Sucursales</h1>
-        {isAdmin && <button className="btn-primary" onClick={openCreateSucursal}>+ Sucursal</button>}
+        <div>
+          <h1 className="text-xl font-bold text-gray-800">Sucursales</h1>
+          {isAdmin && (
+            <p className="text-xs text-gray-500 mt-0.5">
+              {limiteSucursales != null
+                ? `Plan contratado: ${sucursales.length} de ${limiteSucursales} sucursal${limiteSucursales === 1 ? '' : 'es'}`
+                : `${sucursales.length} sucursal${sucursales.length === 1 ? '' : 'es'} · sin límite de plan`}
+            </p>
+          )}
+        </div>
+        {isAdmin && (
+          <button className="btn-primary" onClick={openCreateSucursal} disabled={enTope}
+            title={enTope ? 'Alcanzaste el máximo de tu plan. Pide al administrador de la plataforma que lo amplíe.' : ''}>
+            + Sucursal
+          </button>
+        )}
       </div>
+      {isAdmin && enTope && (
+        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 mb-4">
+          Alcanzaste el máximo de sucursales de tu plan contratado ({limiteSucursales}). Para agregar más,
+          pide al administrador de la plataforma que amplíe tu plan.
+        </p>
+      )}
       {!isAdmin && (
         <p className="text-sm text-gray-500 mb-4">
           Solo puedes ver la(s) sucursal(es) que tienes asignada(s). Para crear, editar o
