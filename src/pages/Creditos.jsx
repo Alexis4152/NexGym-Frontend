@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useNotify } from '../context/NotifyContext.jsx';
 import Modal from '../components/Modal.jsx';
 import IconButton from '../components/IconButton.jsx';
+import BotonEscanearQr from '../components/BotonEscanearQr.jsx';
 import { DollarIcon, EyeIcon, XCircleIcon } from '../components/icons.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 import { LOCALE, tx } from '../i18n';
@@ -48,6 +49,19 @@ export default function Creditos() {
     }
   }
 
+  // Escaneo con la camara: abre la cuenta del alumno del QR.
+  async function escanearQrCredito(texto) {
+    const qr = (texto || '').trim();
+    if (!qr) return { ok: false, mensaje: tx('Código vacío') };
+    try {
+      const { data } = await creditosApi.getCuentaPorQr(qr);
+      await verDetalle(data.data.alumnoId);
+      return { ok: true, mensaje: tx('Alumno: {0}', data.data.nombre) };
+    } catch {
+      return { ok: false, mensaje: tx('Ningún alumno tiene ese código QR') };
+    }
+  }
+
   function despuesDeAbonar(alumnoId) {
     setAbonando(null);
     cargar();
@@ -78,7 +92,10 @@ export default function Creditos() {
       </div>
 
       <div className="card">
-        <input className="input mb-3" placeholder={tx('Buscar alumno...')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="flex gap-2 mb-3 max-w-md">
+          <input className="input flex-1" placeholder={tx('Buscar alumno o escanea su QR...')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <BotonEscanearQr onCodigo={escanearQrCredito} />
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[560px]">
             <thead>

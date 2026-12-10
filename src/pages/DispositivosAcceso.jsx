@@ -211,13 +211,6 @@ export default function DispositivosAcceso() {
                 Con cámara, la pantalla muestra la imagen para que el alumno acerque su QR. Si la pantalla ya está encendida, el cambio se aplica en menos de un minuto.
               </p>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Controla</label>
-              <select className="input" value={modal.form.tipoControl} onChange={set('tipoControl')}>
-                <option value="PANTALLA">Solo la pantalla</option>
-                <option value="TORNIQUETE">Pantalla y torniquete (integración pendiente)</option>
-              </select>
-            </div>
             <div className="flex justify-end gap-2">
               <button type="button" className="btn-secondary" onClick={() => setModal(null)}>Cancelar</button>
               <button className="btn-primary">Guardar</button>

@@ -175,8 +175,9 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
         alumnoId: form.alumnoId,
         planId: form.planId,
         disciplinaIds: form.disciplinaIds,
-        // null = automatico (el backend aplica la regla de clase disponible hoy)
-        fechaInicio: inicio.modo === 'fecha' && inicio.fecha ? inicio.fecha : null,
+        // null = automatico (plan por clases: el backend aplica la regla de clase disponible hoy).
+        // 'hoy' / 'proximo' / 'fecha' mandan una fecha concreta (plan libre o fecha futura).
+        fechaInicio: inicio.modo === 'auto' ? null : (inicio.fecha || null),
         sucursalPreferidaId: inicio.sucursalId || null,
         descuento: Number(form.descuento || 0),
         montoPagoInicial: aCredito
@@ -323,6 +324,9 @@ export default function RegistrarMembresiaForm({ planFijo, onSuccess, onCancel }
       <CampoDescuentoPlan plan={planSeleccionado} value={form.descuento} onChange={(v) => setForm({ ...form, descuento: v })} />
       {planSeleccionado && (
         <p className="text-sm text-gray-600">{tx('Total contratado')}: <strong>${totalContratado.toFixed(2)}</strong></p>
+      )}
+      {planSeleccionado?.precioCongelable && (
+        <p className="text-xs text-blue-600">🔒 {tx('Este precio queda congelado {0} meses: el alumno lo conserva al renovar aunque luego suba el plan.', planSeleccionado.congelacionMeses || 12)}</p>
       )}
       <CamposCobro total={totalContratado} monto={form.montoPagoInicial} metodoPago={form.metodoPago} opcional conCredito
         creditoAlumnoAutorizado={alumnoSel ? !!alumnoSel.creditoAutorizado : undefined}

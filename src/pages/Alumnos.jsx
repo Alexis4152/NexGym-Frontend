@@ -12,6 +12,7 @@ import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import PhoneInput from '../components/PhoneInput.jsx';
 import CamposTelefonoAlumno, { erroresTelefonoAlumno, esMenor } from '../components/CamposTelefonoAlumno.jsx';
+import BotonEscanearQr from '../components/BotonEscanearQr.jsx';
 import { generarQrDataUrl } from '../utils/qr.js';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 import { tx } from '../i18n';
@@ -24,8 +25,24 @@ const emptyForm = {
   nombre: '', fechaNacimiento: '', telefono: '', email: '',
   contactoEmergenciaNombre: '', contactoEmergenciaTelefono: '', observaciones: '',
   estado: 'ACTIVO', disciplinaIds: [], fotoUrl: null,
-  menorDeEdad: false, tutorNombre: '', telefonoCompartido: false,
+  menorDeEdad: false, tutorNombre: '', tutorFechaNacimiento: '', telefonoCompartido: false,
 };
+
+const fechaCorta = (f) => (f ? f.split('-').reverse().join('/') : null);
+
+/** Datos que faltan para poder dar crédito (se validan contra su identificación oficial). */
+function faltantesParaCredito(a) {
+  const f = [];
+  if (!a.email) f.push(tx('correo'));
+  if (!a.telefono) f.push(tx('teléfono'));
+  if (!a.fotoUrl) f.push(tx('foto'));
+  if (!a.fechaNacimiento) f.push(tx('fecha de nacimiento'));
+  if (a.menorDeEdad) {
+    if (!a.tutorNombre) f.push(tx('nombre del padre o tutor'));
+    if (!a.tutorFechaNacimiento) f.push(tx('fecha de nacimiento del padre o tutor'));
+  }
+  return f;
+}
 
 const ESTADO_LABEL = { ACTIVO: tx('Activo'), INACTIVO: tx('Inactivo'), SUSPENDIDO: tx('Suspendido') };
 const ESTADO_COLOR = { ACTIVO: 'bg-emerald-100 text-emerald-700', INACTIVO: 'bg-gray-100 text-gray-600', SUSPENDIDO: 'bg-amber-100 text-amber-700' };
@@ -41,6 +58,7 @@ export default function Alumnos() {
   const [errors, setErrors] = useState({});
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [modalQrNuevo, setModalQrNuevo] = useState(null); // { nombre, qrImagen }
+  const [modalCredito, setModalCredito] = useState(null); // { alumno, validada } - validar identidad para dar credito
   const { notify, confirmDialog } = useNotify();
   const navigate = useNavigate();
   const { user, hasPermiso } = useAuth();
@@ -58,13 +76,34 @@ export default function Alumnos() {
   const decideCredito = creditosActivo && !esInstructor && hasPermiso('CREDITOS_AUTORIZAR');
 
   async function handleCredito(a) {
-    const dar = !a.creditoAutorizado;
-    if (!(await confirmarAccion(confirmDialog,
-      dar ? tx('¿Permitir que {0} compre a crédito?', a.nombre) : tx('¿Quitarle el crédito a {0}? Lo que ya debe no cambia.', a.nombre),
-      { title: dar ? tx('Dar crédito') : tx('Quitar crédito'), confirmLabel: dar ? tx('Sí, dar crédito') : tx('Sí, quitar'), danger: !dar }))) return;
+    // Quitar credito: confirmacion simple (lo que ya debe no cambia).
+    if (a.creditoAutorizado) {
+      if (!(await confirmarAccion(confirmDialog, tx('¿Quitarle el crédito a {0}? Lo que ya debe no cambia.', a.nombre),
+        { title: tx('Quitar crédito'), confirmLabel: tx('Sí, quitar'), danger: true }))) return;
+      try {
+        await creditosApi.autorizarCredito(a.id, false);
+        notify(tx('Crédito retirado'), 'success');
+        load();
+      } catch (err) {
+        notify(err.response?.data?.message || tx('No se pudo cambiar el crédito'), 'error');
+      }
+      return;
+    }
+    // Dar credito: faltan datos -> abrir edicion (obligatorios); completos -> validar identidad.
+    const faltan = faltantesParaCredito(a);
+    if (faltan.length) {
+      notify(tx('Para dar crédito primero completa: {0}', faltan.join(', ')), 'info');
+      openEdit(a, true);
+      return;
+    }
+    setModalCredito({ alumno: a, validada: false });
+  }
+
+  async function confirmarDarCredito() {
     try {
-      await creditosApi.autorizarCredito(a.id, dar);
-      notify(dar ? tx('Crédito autorizado') : tx('Crédito retirado'), 'success');
+      await creditosApi.autorizarCredito(modalCredito.alumno.id, true);
+      notify(tx('Crédito autorizado'), 'success');
+      setModalCredito(null);
       load();
     } catch (err) {
       notify(err.response?.data?.message || tx('No se pudo cambiar el crédito'), 'error');
@@ -94,6 +133,19 @@ export default function Alumnos() {
     }
   }
 
+  // Escaneo con la camara desde el buscador de la lista: abre el expediente del alumno.
+  async function escanearQrLista(texto) {
+    const qr = (texto || '').trim();
+    if (!qr) return { ok: false, mensaje: tx('Código vacío') };
+    try {
+      const { data } = await alumnosApi.buscarAlumnoPorQr(qr);
+      navigate(`/alumnos/${data.data.id}`);
+      return { ok: true, mensaje: tx('Alumno: {0}', data.data.nombre) };
+    } catch {
+      return { ok: false, mensaje: tx('Ningún alumno tiene ese código QR') };
+    }
+  }
+
   useEffect(() => {
     disciplinasApi.listDisciplinasActivas().then(({ data }) => setDisciplinas(data.data));
   }, []);
@@ -114,15 +166,18 @@ export default function Alumnos() {
     setModal({ editing: null });
   }
 
-  function openEdit(a) {
+  // creditoFlujo = true: la edicion se abrio para completar los datos obligatorios de credito;
+  // al guardar, si quedan completos, se pasa a validar su identidad.
+  function openEdit(a, creditoFlujo = false) {
     setForm({
       nombre: a.nombre, fechaNacimiento: a.fechaNacimiento || '', telefono: a.telefono || '', email: a.email || '',
       contactoEmergenciaNombre: a.contactoEmergenciaNombre || '', contactoEmergenciaTelefono: a.contactoEmergenciaTelefono || '',
       observaciones: a.observaciones || '', estado: a.estado, disciplinaIds: a.disciplinaIds || [], fotoUrl: a.fotoUrl || null,
-      menorDeEdad: !!a.menorDeEdad, tutorNombre: a.tutorNombre || '', telefonoCompartido: !!a.telefonoCompartido,
+      menorDeEdad: !!a.menorDeEdad, tutorNombre: a.tutorNombre || '', tutorFechaNacimiento: a.tutorFechaNacimiento || '',
+      telefonoCompartido: !!a.telefonoCompartido,
     });
     setErrors({});
-    setModal({ editing: a.id });
+    setModal({ editing: a.id, creditoFlujo });
   }
 
   async function handleSubirFoto(e) {
@@ -159,18 +214,32 @@ export default function Alumnos() {
       return;
     }
     const faltan = erroresTelefonoAlumno(form);
+    // En el flujo de credito, los datos con que se valida la identificacion oficial son obligatorios.
+    if (modal.creditoFlujo) {
+      if (!form.email?.trim()) faltan.email = tx('El correo es obligatorio para dar crédito');
+      if (!form.fechaNacimiento) faltan.fechaNacimiento = tx('La fecha de nacimiento es obligatoria para dar crédito');
+      if (!form.fotoUrl) faltan.fotoUrl = tx('Sube una foto para validarla con su identificación');
+      if (form.menorDeEdad && !form.tutorFechaNacimiento) faltan.tutorFechaNacimiento = tx('La fecha de nacimiento del padre o tutor es obligatoria para dar crédito');
+    }
     if (Object.keys(faltan).length) {
       setErrors(faltan);
       return;
     }
-    const payload = { ...form, fechaNacimiento: form.fechaNacimiento || null };
+    const payload = { ...form, fechaNacimiento: form.fechaNacimiento || null, tutorFechaNacimiento: form.tutorFechaNacimiento || null };
     if (!(await confirmarGuardado(confirmDialog, { editando: !!modal.editing, que: 'al alumno', nombre: form.nombre }))) return;
     try {
       if (modal.editing) {
-        await alumnosApi.updateAlumno(modal.editing, payload);
+        const { data } = await alumnosApi.updateAlumno(modal.editing, payload);
         notify(tx('Alumno actualizado'), 'success');
+        const creditoFlujo = modal.creditoFlujo;
         setModal(null);
         load();
+        // Venia de activar credito: si ya tiene todos los datos, pasa a validar su identidad.
+        if (creditoFlujo) {
+          const restan = faltantesParaCredito(data.data);
+          if (restan.length) notify(tx('Aún falta para dar crédito: {0}', restan.join(', ')), 'info');
+          else setModalCredito({ alumno: data.data, validada: false });
+        }
       } else {
         const { data } = await alumnosApi.createAlumno(payload);
         const nuevo = data.data;
@@ -213,8 +282,11 @@ export default function Alumnos() {
         </p>
       )}
 
-      <input className="input max-w-xs mb-4" placeholder={tx('Buscar por nombre o escanea su QR...')} value={q}
-        onChange={(e) => { setPage(0); setQ(e.target.value); }} onKeyDown={handleBuscarKeyDown} />
+      <div className="flex gap-2 mb-4 max-w-md">
+        <input className="input flex-1" placeholder={tx('Buscar por nombre o escanea su QR...')} value={q}
+          onChange={(e) => { setPage(0); setQ(e.target.value); }} onKeyDown={handleBuscarKeyDown} />
+        <BotonEscanearQr onCodigo={escanearQrLista} />
+      </div>
 
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -280,6 +352,11 @@ export default function Alumnos() {
       {modal && (
         <Modal title={modal.editing ? tx('Editar alumno') : tx('Nuevo alumno')} onClose={() => setModal(null)} wide>
           <form onSubmit={handleSubmit} className="space-y-3">
+            {modal.creditoFlujo && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                💳 {tx('Para dar crédito necesitas correo, teléfono, foto y fecha de nacimiento (y los del padre o tutor si es menor). Complétalos y guarda para continuar.')}
+              </div>
+            )}
             {modal.editing && (
               <div className="flex items-center gap-3">
                 {form.fotoUrl ? (
@@ -287,10 +364,13 @@ export default function Alumnos() {
                 ) : (
                   <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 text-xl">🧑</div>
                 )}
-                <label className="btn-secondary text-xs cursor-pointer">
-                  {subiendoFoto ? tx('Subiendo...') : tx('Cambiar foto')}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleSubirFoto} disabled={subiendoFoto} />
-                </label>
+                <div>
+                  <label className="btn-secondary text-xs cursor-pointer">
+                    {subiendoFoto ? tx('Subiendo...') : tx('Cambiar foto')}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleSubirFoto} disabled={subiendoFoto} />
+                  </label>
+                  {errors.fotoUrl && <p className="text-xs text-red-600 mt-1">{errors.fotoUrl}</p>}
+                </div>
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
@@ -301,7 +381,8 @@ export default function Alumnos() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Fecha de nacimiento')}</label>
-                <input type="date" className="input" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value, ...(e.target.value ? { menorDeEdad: esMenor(e.target.value), ...(esMenor(e.target.value) ? {} : { tutorNombre: '', telefonoCompartido: false }) } : {}) })} />
+                <input type="date" className="input" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value, ...(e.target.value ? { menorDeEdad: esMenor(e.target.value), ...(esMenor(e.target.value) ? {} : { tutorNombre: '', tutorFechaNacimiento: '', telefonoCompartido: false }) } : {}) })} />
+                {errors.fechaNacimiento && <p className="text-xs text-red-600 mt-1">{errors.fechaNacimiento}</p>}
               </div>
             </div>
             <CamposTelefonoAlumno valor={form} errors={errors} onChange={(c) => setForm((f) => ({ ...f, ...c }))} />
@@ -309,6 +390,7 @@ export default function Alumnos() {
               <div className="col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Correo')}</label>
                 <input maxLength={150} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email}</p>}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -370,6 +452,49 @@ export default function Alumnos() {
               <button type="button" className="btn-primary flex-1" onClick={() => setModalQrNuevo(null)}>{tx('Listo')}</button>
             </div>
           </div>
+        </Modal>
+      )}
+
+      {modalCredito && (
+        <Modal title={tx('Validar identidad para dar crédito')} onClose={() => setModalCredito(null)}>
+          {(() => {
+            const a = modalCredito.alumno;
+            return (
+              <div className="space-y-3">
+                <p className="text-sm font-bold text-amber-900">🪪 {a.menorDeEdad ? tx('Pide la identificación oficial del padre o tutor') : tx('Pide su identificación oficial')}</p>
+                <p className="text-xs text-amber-900">{a.menorDeEdad
+                  ? tx('Compara el nombre y la fecha de nacimiento del padre o tutor en su INE (o pasaporte/licencia) con los de abajo.')
+                  : tx('Compara el nombre, la foto y la fecha de nacimiento de su INE (o pasaporte/licencia) con los de abajo.')}</p>
+                <div className="flex gap-3 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                  {a.fotoUrl
+                    ? <img src={a.fotoUrl} alt="" className="w-20 h-20 rounded-lg object-cover shrink-0" />
+                    : <div className="w-20 h-20 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-2xl shrink-0">{a.nombre.slice(0, 1)}</div>}
+                  <div className="min-w-0 text-sm">
+                    <p className="font-semibold text-gray-900">{a.nombre}</p>
+                    {a.fechaNacimiento && <p className="text-gray-600">{tx('Nació el {0}', fechaCorta(a.fechaNacimiento))}</p>}
+                    {a.telefono && <p className="text-gray-600">{tx('Tel.')} {a.telefono}</p>}
+                    {a.menorDeEdad && (
+                      <div className="mt-1 pt-1 border-t border-amber-200">
+                        <p className="text-gray-900">{tx('Padre o tutor')}: <strong>{a.tutorNombre}</strong></p>
+                        {a.tutorFechaNacimiento && <p className="text-gray-600">{tx('Nació el {0}', fechaCorta(a.tutorFechaNacimiento))}</p>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <label className="flex items-start gap-2 text-sm text-gray-800 cursor-pointer">
+                  <input type="checkbox" className="mt-0.5 w-5 h-5 shrink-0" checked={modalCredito.validada}
+                    onChange={(e) => setModalCredito((m) => ({ ...m, validada: e.target.checked }))} />
+                  <span>{a.menorDeEdad
+                    ? tx('Revisé su identificación oficial y los datos coinciden con el padre o tutor')
+                    : tx('Revisé su identificación oficial y los datos coinciden')}</span>
+                </label>
+                <button type="button" className="btn-primary w-full" disabled={!modalCredito.validada} onClick={confirmarDarCredito}>
+                  {tx('Sí, dar crédito')}
+                </button>
+                <button type="button" className="btn-secondary w-full text-sm" onClick={() => setModalCredito(null)}>{tx('Cancelar')}</button>
+              </div>
+            );
+          })()}
         </Modal>
       )}
     </div>

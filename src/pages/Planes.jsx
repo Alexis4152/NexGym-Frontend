@@ -9,8 +9,17 @@ import Modal from '../components/Modal.jsx';
 import { planLleno, textoCupo } from '../utils/planes.js';
 import { confirmarGuardado } from '../utils/confirmaciones.js';
 import CamposTopeDescuento from '../components/CamposTopeDescuento.jsx';
+import SelectorHora from '../components/SelectorHora.jsx';
 import { textoTope, tieneTope } from '../utils/descuentos.js';
 import { prepararImagen, errorSubirImagen, TIPOS_IMAGEN, MAX_IMAGE_MB } from '../utils/imagenes.js';
+
+const hhmm = (t) => (t ? String(t).slice(0, 5) : '');
+const ETIQUETA_ACCESO = { ACCESO_LIBRE: 'Acceso libre', POR_CLASES: 'Por clases', AMBAS: 'Acceso libre y clases' };
+const TIPOS_ACCESO = [
+  { value: 'ACCESO_LIBRE', titulo: 'Acceso libre', texto: 'Entra cuando quiera dentro del horario; no lleva clases (gym, cardio, pesas).' },
+  { value: 'POR_CLASES', titulo: 'Por clases', texto: 'Solo en sus clases, con horario e instructor (box, spinning…).' },
+  { value: 'AMBAS', titulo: 'Acceso libre y clases', texto: 'Las dos: entra libre dentro del horario y además puede tomar clases.' },
+];
 
 const TIPOS_PLAN = [
   { value: 'PERIODO', label: 'Por periodo (semanal, mensual, anual...)' },
@@ -28,7 +37,9 @@ const UNIDADES = [
 const emptyPlanForm = {
   nombre: '', tipoPlan: 'PERIODO', duracionCantidad: '1', duracionUnidad: 'MES', numeroClasesIncluidas: '',
   precio: '', accesoCompleto: false, maxDisciplinasSeleccionables: '1', permiteAbonos: false, montoMinimoAbono: '',
-  limiteAlumnos: '', disciplinaIds: [], descuentoMaximoMonto: '', descuentoMaximoPorcentaje: '', requiereClase: false,
+  limiteAlumnos: '', disciplinaIds: [], descuentoMaximoMonto: '', descuentoMaximoPorcentaje: '',
+  tipoAcceso: 'AMBAS', accesoLibre24h: true, accesoLibreApertura: '06:00', accesoLibreCierre: '22:00',
+  precioCongelable: false, congelacionMeses: '12', disponibleDesde: '', disponibleHasta: '',
 };
 
 export default function Planes() {
@@ -95,29 +106,12 @@ export default function Planes() {
     });
   }
 
-  // Disciplinas del plan que admiten acceso libre y clases: ahi el dueño elige como se usa el plan.
-  const mixtasDelPlan = disciplinas.filter((d) => d.modalidad === 'MIXTA'
-    && (planForm.accesoCompleto || planForm.disciplinaIds.includes(d.id)));
-  const hayMixtas = mixtasDelPlan.length > 0;
-
-  // Un plan "por clases" (paquete de clases o pase) no puede incluir disciplinas de SOLO acceso
-  // libre: esas no tienen clases que consumir. Un plan por periodo/personalizado no tiene esa
-  // restriccion (una mensualidad puede cubrir clases ilimitadas o acceso libre).
-  const planPorClases = planForm.tipoPlan === 'POR_CLASES' || planForm.tipoPlan === 'PASE';
-  const disciplinaIncompatible = (d) => planPorClases && d.modalidad === 'ACCESO_LIBRE';
   const faltaDisciplina = !planForm.accesoCompleto && planForm.disciplinaIds.length === 0;
+  // El tipo de acceso del plan decide si hay horario de acceso libre que capturar.
+  const daAccesoLibre = planForm.tipoAcceso !== 'POR_CLASES';
 
-  // Al cambiar el tipo de plan, quita las disciplinas que ya no apliquen (p. ej. pasar a "por clases"
-  // deselecciona las de solo acceso libre).
   function cambiarTipoPlan(tipoPlan) {
-    const porClases = tipoPlan === 'POR_CLASES' || tipoPlan === 'PASE';
-    setPlanForm((f) => ({
-      ...f,
-      tipoPlan,
-      disciplinaIds: porClases
-        ? f.disciplinaIds.filter((id) => disciplinas.find((d) => d.id === id)?.modalidad !== 'ACCESO_LIBRE')
-        : f.disciplinaIds,
-    }));
+    setPlanForm((f) => ({ ...f, tipoPlan }));
   }
 
   function openCreatePlan() {
@@ -132,8 +126,11 @@ export default function Planes() {
       numeroClasesIncluidas: p.numeroClasesIncluidas ?? '', precio: p.precio, accesoCompleto: p.accesoCompleto,
       maxDisciplinasSeleccionables: p.maxDisciplinasSeleccionables ?? '1', permiteAbonos: p.permiteAbonos,
       montoMinimoAbono: p.montoMinimoAbono ?? '', limiteAlumnos: p.limiteAlumnos ?? '', disciplinaIds: p.disciplinaIds ? [...p.disciplinaIds] : [],
-      requiereClase: !!p.requiereClase,
+      tipoAcceso: p.tipoAcceso || 'AMBAS', accesoLibre24h: p.accesoLibre24h ?? true,
+      accesoLibreApertura: hhmm(p.accesoLibreApertura) || '06:00', accesoLibreCierre: hhmm(p.accesoLibreCierre) || '22:00',
       descuentoMaximoMonto: p.descuentoMaximoMonto ?? '', descuentoMaximoPorcentaje: p.descuentoMaximoPorcentaje ?? '',
+      precioCongelable: !!p.precioCongelable, congelacionMeses: p.congelacionMeses ?? '12',
+      disponibleDesde: p.disponibleDesde ?? '', disponibleHasta: p.disponibleHasta ?? '',
     });
     reiniciarImagen(p.imagenUrl || null);
     setModalPlan({ editing: p.id });
@@ -154,9 +151,16 @@ export default function Planes() {
       montoMinimoAbono: planForm.permiteAbonos && planForm.montoMinimoAbono ? Number(planForm.montoMinimoAbono) : null,
       limiteAlumnos: planForm.limiteAlumnos ? Number(planForm.limiteAlumnos) : null,
       disciplinaIds: planForm.accesoCompleto ? [] : planForm.disciplinaIds,
-      requiereClase: hayMixtas ? planForm.requiereClase : false,
+      tipoAcceso: planForm.tipoAcceso,
+      accesoLibre24h: !daAccesoLibre || planForm.accesoLibre24h,
+      accesoLibreApertura: daAccesoLibre && !planForm.accesoLibre24h ? planForm.accesoLibreApertura : null,
+      accesoLibreCierre: daAccesoLibre && !planForm.accesoLibre24h ? planForm.accesoLibreCierre : null,
       descuentoMaximoMonto: planForm.descuentoMaximoMonto === '' ? null : Number(planForm.descuentoMaximoMonto),
       descuentoMaximoPorcentaje: planForm.descuentoMaximoPorcentaje === '' ? null : Number(planForm.descuentoMaximoPorcentaje),
+      precioCongelable: planForm.precioCongelable,
+      congelacionMeses: planForm.precioCongelable && planForm.congelacionMeses ? Number(planForm.congelacionMeses) : null,
+      disponibleDesde: planForm.disponibleDesde || null,
+      disponibleHasta: planForm.disponibleHasta || null,
     };
     if (!(await confirmarGuardado(confirmDialog, { editando: !!modalPlan.editing, que: 'el plan', nombre: planForm.nombre }))) return;
     try {
@@ -227,10 +231,20 @@ export default function Planes() {
               {p.accesoCompleto ? ' · acceso completo' : p.disciplinaNombres?.length > 1 ? ` · hasta ${p.maxDisciplinasSeleccionables} disciplinas` : ''}
             </p>
             {p.disciplinaNombres?.length > 0 && <p className="text-xs text-gray-400 mt-1">{p.disciplinaNombres.join(', ')}</p>}
-            {disciplinas.some((d) => d.modalidad === 'MIXTA' && (p.accesoCompleto || p.disciplinaIds?.includes(d.id))) && (
-              <span className={'inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ' + (p.requiereClase ? 'bg-purple-100 text-purple-700' : 'bg-emerald-100 text-emerald-700')}>
-                {p.requiereClase ? 'Por clases' : 'Acceso libre'}
+            <span className={'inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ' + (p.tipoAcceso === 'POR_CLASES'
+              ? 'bg-purple-100 text-purple-700' : p.tipoAcceso === 'ACCESO_LIBRE' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700')}>
+              {ETIQUETA_ACCESO[p.tipoAcceso] || 'Acceso libre y clases'}
+              {p.tipoAcceso !== 'POR_CLASES' && p.horarioAccesoLibre && p.horarioAccesoLibre !== '24 horas' ? ` · ${p.horarioAccesoLibre}` : ''}
+            </span>
+            {p.precioCongelable && (
+              <span className="inline-block mt-1 ml-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700">
+                🔒 Precio congelado {p.congelacionMeses || 12} meses
               </span>
+            )}
+            {(p.disponibleDesde || p.disponibleHasta) && (
+              <p className="text-xs text-blue-500 mt-1">
+                Promo{p.disponibleDesde ? ` desde ${p.disponibleDesde}` : ''}{p.disponibleHasta ? ` hasta ${p.disponibleHasta}` : ''}
+              </p>
             )}
             {p.permiteAbonos && <p className="text-xs text-emerald-600 mt-1">Permite abonos{p.montoMinimoAbono ? ` (min. $${Number(p.montoMinimoAbono).toFixed(2)})` : ''}</p>}
             {tieneTope(p.descuentoMaximoMonto, p.descuentoMaximoPorcentaje) && (
@@ -334,59 +348,77 @@ export default function Planes() {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Disciplinas permitidas <span className="text-red-500">*</span></label>
                   <div className="flex flex-wrap gap-2">
                     {disciplinas.map((d) => {
-                      const incompatible = disciplinaIncompatible(d);
                       const sel = planForm.disciplinaIds.includes(d.id);
                       return (
-                        <button type="button" key={d.id} disabled={incompatible}
+                        <button type="button" key={d.id}
                           onClick={() => toggleDisciplinaPlan(d.id)}
-                          title={incompatible ? 'Es de solo acceso libre: no aplica a un plan por clases' : ''}
-                          className={'px-3 py-1 rounded-full text-xs border ' + (incompatible
-                            ? 'opacity-40 cursor-not-allowed line-through bg-gray-50 border-gray-200 text-gray-400'
-                            : sel ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-600 border-gray-300')}>
+                          className={'px-3 py-1 rounded-full text-xs border ' + (sel
+                            ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-600 border-gray-300')}>
                           {d.icono} {d.nombre}
                         </button>
                       );
                     })}
                     {disciplinas.length === 0 && <p className="text-xs text-gray-400">No hay disciplinas activas. Crea una primero.</p>}
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">
-                    {planPorClases
-                      ? 'Un plan por clases solo admite disciplinas con clases; las de solo acceso libre aparecen deshabilitadas.'
-                      : 'Un plan por periodo puede cubrir disciplinas de clases (ilimitadas) o de acceso libre.'}
-                  </p>
                   {faltaDisciplina && <p className="text-xs text-red-500 mt-1">Selecciona al menos una disciplina.</p>}
                 </div>
                 {planForm.disciplinaIds.length > 0 && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Cuantas puede elegir el alumno (máx. {planForm.disciplinaIds.length})
+                      ¿Cuántas disciplinas puede elegir el alumno? (de las {planForm.disciplinaIds.length} marcadas)
                     </label>
                     <input className="input" type="number" min="1" max={planForm.disciplinaIds.length}
                       value={planForm.maxDisciplinasSeleccionables}
                       onChange={(e) => setPlanForm({ ...planForm, maxDisciplinasSeleccionables: e.target.value })} />
+                    <p className="text-xs text-gray-400 mt-1">
+                      Para planes combo: marcas varias disciplinas y el alumno escoge esta cantidad al contratar
+                      (ej. de 4 disciplinas, elige 2). Deja 1 si solo puede tomar una.
+                    </p>
                   </div>
                 )}
               </>
             )}
 
-            {hayMixtas && (
-              <div className="rounded-lg border border-brand-200 bg-brand-50/50 p-3 space-y-2">
-                <p className="text-sm font-medium text-gray-800">
-                  ¿Cómo se usa este plan en {mixtasDelPlan.map((d) => d.nombre).join(', ')}?
-                </p>
-                {[
-                  [false, 'Acceso libre', `Entra cuando quiera dentro del horario de la disciplina (${mixtasDelPlan.map((d) => `${d.nombre}: ${d.horarioAccesoLibre}`).join(' · ')}).`],
-                  [true, 'Por clases', 'Hay que asignarle su clase (horario fijo o reserva); no tiene acceso libre.'],
-                ].map(([valor, titulo, texto]) => (
-                  <label key={titulo} className={'flex gap-3 items-start p-2.5 rounded-lg cursor-pointer bg-white ' + (planForm.requiereClase === valor ? 'border-2 border-brand-500' : 'border border-gray-200')}>
-                    <input type="radio" name="requiereClase" className="mt-1" checked={planForm.requiereClase === valor}
-                      onChange={() => setPlanForm({ ...planForm, requiereClase: valor })} />
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">¿Cómo se usa este plan?</label>
+              <div className="space-y-2">
+                {TIPOS_ACCESO.map((m) => (
+                  <label key={m.value} className={'flex gap-3 items-start p-2.5 rounded-lg cursor-pointer bg-white ' + (planForm.tipoAcceso === m.value ? 'border-2 border-brand-500' : 'border border-gray-200')}>
+                    <input type="radio" name="tipoAcceso" className="mt-1" checked={planForm.tipoAcceso === m.value}
+                      onChange={() => setPlanForm({ ...planForm, tipoAcceso: m.value })} />
                     <span>
-                      <span className="block font-semibold text-sm text-gray-800">{titulo}</span>
-                      <span className="block text-xs text-gray-500">{texto}</span>
+                      <span className="block font-semibold text-sm text-gray-800">{m.titulo}</span>
+                      <span className="block text-xs text-gray-500">{m.texto}</span>
                     </span>
                   </label>
                 ))}
+              </div>
+            </div>
+
+            {daAccesoLibre && (
+              <div className="rounded-lg bg-gray-50 border border-gray-200 p-3 space-y-2">
+                <p className="text-sm font-medium text-gray-700">Horario del acceso libre</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setPlanForm({ ...planForm, accesoLibre24h: true })}
+                    className={'px-3 py-1.5 rounded-lg text-sm font-semibold border-2 ' + (planForm.accesoLibre24h ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200')}>
+                    Abierto 24 horas
+                  </button>
+                  <button type="button" onClick={() => setPlanForm({ ...planForm, accesoLibre24h: false })}
+                    className={'px-3 py-1.5 rounded-lg text-sm font-semibold border-2 ' + (!planForm.accesoLibre24h ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-700 border-gray-200')}>
+                    Horario específico
+                  </button>
+                </div>
+                {!planForm.accesoLibre24h && (
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="text-gray-600">De</span>
+                    <SelectorHora value={planForm.accesoLibreApertura} onChange={(v) => setPlanForm({ ...planForm, accesoLibreApertura: v })} />
+                    <span className="text-gray-600">a</span>
+                    <SelectorHora value={planForm.accesoLibreCierre} onChange={(v) => setPlanForm({ ...planForm, accesoLibreCierre: v })} />
+                  </div>
+                )}
+                <p className="text-xs text-gray-400">
+                  Fuera de este horario no se registra la entrada de acceso libre. Si cierra después de medianoche (p. ej. 18:00 a 02:00) también funciona.
+                </p>
               </div>
             )}
 
@@ -407,6 +439,42 @@ export default function Planes() {
             </div>
             <CamposTopeDescuento monto={planForm.descuentoMaximoMonto} porcentaje={planForm.descuentoMaximoPorcentaje}
               onChange={({ monto, porcentaje }) => setPlanForm({ ...planForm, descuentoMaximoMonto: monto, descuentoMaximoPorcentaje: porcentaje })} />
+
+            <div className="rounded-lg border border-gray-200 p-3 space-y-2">
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={planForm.precioCongelable}
+                  onChange={(e) => setPlanForm({ ...planForm, precioCongelable: e.target.checked })} />
+                <span className="font-medium">🔒 Congelar precio al contratar</span>
+              </label>
+              <p className="text-xs text-gray-500">
+                El alumno conserva este precio al renovar aunque luego subas el plan. Ideal para promos tipo
+                “congela tu mensualidad”.
+              </p>
+              {planForm.precioCongelable && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">¿Por cuántos meses se congela?</label>
+                  <input min="1" max="60" className="input" type="number" value={planForm.congelacionMeses}
+                    onChange={(e) => setPlanForm({ ...planForm, congelacionMeses: e.target.value })} />
+                  <p className="text-xs text-gray-400 mt-1">Contados desde la fecha de alta de cada alumno (12 = un año).</p>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Disponible desde (opcional)</label>
+                  <input type="date" className="input" value={planForm.disponibleDesde}
+                    onChange={(e) => setPlanForm({ ...planForm, disponibleDesde: e.target.value })} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Disponible hasta (opcional)</label>
+                  <input type="date" className="input" value={planForm.disponibleHasta}
+                    onChange={(e) => setPlanForm({ ...planForm, disponibleHasta: e.target.value })} />
+                </div>
+              </div>
+              <p className="text-xs text-gray-400">
+                Fuera de estas fechas el plan no se puede contratar (las renovaciones de alumnos ya congelados sí se respetan).
+              </p>
+            </div>
+
             <button className="btn-primary w-full mt-2" disabled={faltaDisciplina}>{modalPlan.editing ? 'Guardar cambios' : 'Crear plan'}</button>
           </form>
         </Modal>

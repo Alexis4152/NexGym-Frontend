@@ -20,20 +20,28 @@ export default function CamposTelefonoAlumno({ valor, onChange, errors = {} }) {
       <div>
         <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
           <input type="checkbox" className="w-4 h-4" checked={!!menorDeEdad}
-            onChange={(e) => onChange({ menorDeEdad: e.target.checked, ...(e.target.checked ? {} : { tutorNombre: '', telefonoCompartido: false }) })} />
+            onChange={(e) => onChange({ menorDeEdad: e.target.checked, ...(e.target.checked ? {} : { tutorNombre: '', tutorFechaNacimiento: '', telefonoCompartido: false }) })} />
           {tx('Es menor de edad')}
         </label>
         {error('menorDeEdad')}
       </div>
-      <div className={'grid gap-3 ' + (menorDeEdad ? 'sm:grid-cols-2' : '')}>
-        {menorDeEdad && (
+      {menorDeEdad && (
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Nombre del padre o tutor')} *</label>
             <input maxLength={150} className="input" aria-label={tx('Nombre del padre o tutor')} value={valor.tutorNombre || ''}
               onChange={(e) => onChange({ tutorNombre: e.target.value })} />
             {error('tutorNombre')}
           </div>
-        )}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Fecha de nacimiento del padre o tutor')}</label>
+            <input type="date" className="input" aria-label={tx('Fecha de nacimiento del padre o tutor')} value={valor.tutorFechaNacimiento || ''}
+              onChange={(e) => onChange({ tutorFechaNacimiento: e.target.value })} />
+            {error('tutorFechaNacimiento')}
+          </div>
+        </div>
+      )}
+      <div className="grid gap-3">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">{menorDeEdad ? tx('Teléfono del padre o tutor') : tx('Teléfono')} *</label>
           <PhoneInput value={valor.telefono} onChange={(v) => onChange({ telefono: v })} />

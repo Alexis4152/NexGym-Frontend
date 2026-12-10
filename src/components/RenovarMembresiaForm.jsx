@@ -36,7 +36,13 @@ export default function RenovarMembresiaForm({ membresia, onSuccess, onCancel })
   }, []);
 
   const plan = planes.find((p) => String(p.id) === String(planId));
-  const total = plan ? Math.max(0, Number(plan.precio) - Number(descuento || 0)) : 0;
+  // Price lock: si el candado sigue vigente y se renueva el MISMO plan, se cobra el precio congelado
+  // (igual que en el backend). Aproximamos la vigencia con la fecha de hoy.
+  const candadoVigente = plan && membresia.precioCongelado != null && membresia.congeladoHasta
+    && String(membresia.planId) === String(planId)
+    && new Date(membresia.congeladoHasta) >= new Date(new Date().toISOString().slice(0, 10));
+  const precioBase = plan ? (candadoVigente ? Number(membresia.precioCongelado) : Number(plan.precio)) : 0;
+  const total = plan ? Math.max(0, precioBase - Number(descuento || 0)) : 0;
   const cobro = calcularCobro(total, cobroForm.monto, cobroForm.metodoPago);
   const aCredito = cobroForm.metodoPago === 'CREDITO';
   const deja = aCredito && credito.abono !== '' ? Number(credito.abono) : 0;
@@ -139,6 +145,11 @@ export default function RenovarMembresiaForm({ membresia, onSuccess, onCancel })
       )}
       <CampoDescuentoPlan plan={plan} value={descuento} onChange={setDescuento} />
       {plan && <p className="text-sm text-gray-600">{tx('Total contratado')}: <strong>${total.toFixed(2)}</strong></p>}
+      {candadoVigente && (
+        <p className="text-xs text-blue-600">🔒 {tx('Precio congelado hasta')} {membresia.congeladoHasta}
+          {plan && Number(plan.precio) !== Number(membresia.precioCongelado)
+            ? ' ' + tx('(precio actual del plan: ${0})', Number(plan.precio).toFixed(2)) : ''}</p>
+      )}
       <CamposCobro total={total} {...cobroForm} opcional conCredito
         creditoAlumnoAutorizado={membresia.alumnoCreditoAutorizado}
         onChange={(v) => { if (v.metodoPago !== cobroForm.metodoPago) setCredito(CREDITO_VACIO); setCobroForm(v); }}>

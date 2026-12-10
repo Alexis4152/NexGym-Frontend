@@ -34,7 +34,6 @@ export default function Clases() {
 
   const unicaSucursal = sucursales.length === 1 ? sucursales[0] : null;
   const disciplinaSeleccionada = disciplinas.find((d) => String(d.id) === String(form.disciplinaId));
-  const requiereInstalacion = disciplinaSeleccionada ? disciplinaSeleccionada.requiereInstalacion : true;
   const instructoresFiltrados = form.disciplinaId
     ? instructores.filter((i) =>
         i.disciplinaIds?.some((id) => String(id) === String(form.disciplinaId)) &&
@@ -93,14 +92,10 @@ export default function Clases() {
       notify('Selecciona una disciplina', 'error');
       return;
     }
-    if (requiereInstalacion && !form.lugarId) {
-      notify('Esta disciplina requiere seleccionar una instalacion', 'error');
-      return;
-    }
     const payload = {
       ...form,
       instructorId: form.instructorId || null,
-      lugarId: requiereInstalacion ? form.lugarId : null,
+      lugarId: form.lugarId || null,
       capacidadMaxima: Number(form.capacidadMaxima),
     };
     const disciplinaNombre = disciplinas.find((d) => String(d.id) === String(form.disciplinaId))?.nombre;
@@ -204,15 +199,8 @@ export default function Clases() {
               <label className="block text-sm font-medium text-gray-700 mb-1">Disciplina</label>
               <select className="input" value={form.disciplinaId} onChange={(e) => setForm({ ...form, disciplinaId: e.target.value, lugarId: '', instructorId: '' })}>
                 <option value="">Selecciona...</option>
-                {disciplinas.filter((d) => d.modalidad !== 'ACCESO_LIBRE' || String(d.id) === String(form.disciplinaId))
-                  .map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
+                {disciplinas.map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
               </select>
-              {disciplinas.some((d) => d.modalidad === 'ACCESO_LIBRE') && (
-                <p className="text-xs text-gray-400 mt-1">
-                  Las disciplinas de solo acceso libre ({disciplinas.filter((d) => d.modalidad === 'ACCESO_LIBRE').map((d) => d.nombre).join(', ')}) no llevan clases.
-                  Para darles clases, cámbialas a «Acceso libre y clases» en Disciplinas.
-                </p>
-              )}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Instructor</label>
@@ -241,21 +229,19 @@ export default function Clases() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              {requiereInstalacion && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Instalacion / Lugar</label>
-                  <select className="input" value={form.lugarId} onChange={(e) => setForm({ ...form, lugarId: e.target.value })} disabled={!form.sucursalId || !form.disciplinaId}>
-                    <option value="">Selecciona...</option>
-                    {lugaresFiltrados.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
-                  </select>
-                  {direccionSeleccionada && <p className="text-xs text-gray-400 mt-1">{direccionSeleccionada}</p>}
-                  {form.sucursalId && form.disciplinaId && lugaresFiltrados.length === 0 && (
-                    <p className="text-xs text-gray-400 mt-1">
-                      No hay instalaciones compatibles en esta sucursal para esta disciplina.
-                    </p>
-                  )}
-                </div>
-              )}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Instalacion / Lugar <span className="text-gray-400 font-normal">(opcional)</span></label>
+                <select className="input" value={form.lugarId} onChange={(e) => setForm({ ...form, lugarId: e.target.value })} disabled={!form.sucursalId || !form.disciplinaId}>
+                  <option value="">Sin instalacion</option>
+                  {lugaresFiltrados.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+                </select>
+                {direccionSeleccionada && <p className="text-xs text-gray-400 mt-1">{direccionSeleccionada}</p>}
+                {form.sucursalId && form.disciplinaId && lugaresFiltrados.length === 0 && (
+                  <p className="text-xs text-gray-400 mt-1">
+                    No hay instalaciones compatibles en esta sucursal para esta disciplina.
+                  </p>
+                )}
+              </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Cupo maximo</label>
                 <input min="1" max="2147483647" type="number" className="input" value={form.capacidadMaxima} onChange={(e) => setForm({ ...form, capacidadMaxima: e.target.value })} />

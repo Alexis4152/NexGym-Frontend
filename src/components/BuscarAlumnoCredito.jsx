@@ -59,7 +59,8 @@ export default function BuscarAlumnoCredito({ onIdentificado, onCancelar, alumno
           <div className="min-w-0 text-sm">
             <p className="font-semibold text-gray-900">{alumno.nombre}</p>
             {alumno.menorDeEdad && <p className="text-gray-900">{tx('Padre o tutor')}: <strong>{alumno.tutorNombre}</strong></p>}
-            {alumno.fechaNacimiento && <p className="text-gray-600">{tx('Nació el {0}', fechaCorta(alumno.fechaNacimiento))}</p>}
+            {alumno.menorDeEdad && alumno.tutorFechaNacimiento && <p className="text-gray-600">{tx('Padre o tutor nació el {0}', fechaCorta(alumno.tutorFechaNacimiento))}</p>}
+            {alumno.fechaNacimiento && <p className="text-gray-600">{alumno.menorDeEdad ? tx('Alumno nació el {0}', fechaCorta(alumno.fechaNacimiento)) : tx('Nació el {0}', fechaCorta(alumno.fechaNacimiento))}</p>}
             {alumno.telefono && <p className="text-gray-600">{tx('Tel.')} {alumno.telefono}</p>}
             {!alumno.fotoUrl && <p className="text-xs text-amber-800 mt-1">{tx('No tiene foto registrada.')}</p>}
           </div>

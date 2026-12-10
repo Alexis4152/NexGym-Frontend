@@ -187,8 +187,9 @@ export default function ConvertirApartadoPlanModal({ apartado, onClose, onConver
           telefonoCompartido: nuevo.telefonoCompartido,
         } : null,
         disciplinaIds,
-        // null = automatico (el backend aplica la regla de clase disponible hoy)
-        fechaInicio: inicio.modo === 'fecha' && inicio.fecha ? inicio.fecha : null,
+        // null = automatico (plan por clases: regla de clase disponible hoy).
+        // 'hoy' / 'proximo' / 'fecha' mandan una fecha concreta (plan libre o fecha futura).
+        fechaInicio: inicio.modo === 'auto' ? null : (inicio.fecha || null),
         sucursalPreferidaId: inicio.sucursalId || null,
         descuento: Number(descuento || 0),
         // Se manda lo RECIBIDO: en efectivo el backend abona hasta el saldo y guarda el cambio.
