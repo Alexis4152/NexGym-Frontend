@@ -156,6 +156,19 @@ function DetalleCuenta({ detalle, esDueno, puedeCobrar, esAdmin, onClose, onAbon
   const [cancelando, setCancelando] = useState(null);
   const [motivo, setMotivo] = useState('');
 
+  async function reactivar() {
+    if (!(await confirmarAccion(confirmDialog,
+      tx('¿Reactivar el crédito de {0}? Debe haber pasado a administración y revisado su situación contigo.', cuenta.nombre),
+      { title: tx('Reactivar crédito'), confirmLabel: tx('Sí, reactivar') }))) return;
+    try {
+      await creditosApi.reactivarCreditoPlazos(cuenta.alumnoId);
+      notify(tx('Crédito reactivado'), 'success');
+      onCambio();
+    } catch (err) {
+      notify(err.response?.data?.message || tx('No se pudo reactivar'), 'error');
+    }
+  }
+
   async function cancelar() {
     if (!motivo.trim()) { notify(tx('Escribe el motivo'), 'error'); return; }
     const esInteres = cancelando.tipo === 'INTERES';
@@ -184,8 +197,21 @@ function DetalleCuenta({ detalle, esDueno, puedeCobrar, esAdmin, onClose, onAbon
           {!cuenta.autorizado && <p className="text-xs font-semibold text-red-700">{tx('Sin crédito autorizado: ya no puede llevarse más a crédito')}</p>}
           {cuenta.limite != null && <p className="text-xs text-gray-500">{tx('Límite {0} · disponible {1}', fmt(cuenta.limite), fmt(cuenta.disponible))}</p>}
         </div>
-        {puedeCobrar && Number(cuenta.saldo) > 0 && <button type="button" className="btn-primary" onClick={onAbonar}>{tx('Registrar abono')}</button>}
+        <div className="flex flex-col items-end gap-2">
+          {puedeCobrar && Number(cuenta.saldo) > 0 && <button type="button" className="btn-primary" onClick={onAbonar}>{tx('Registrar abono')}</button>}
+          {esDueno && cuenta.bloqueadoPlazos && <button type="button" className="btn-secondary text-sm" onClick={reactivar}>{tx('Reactivar crédito')}</button>}
+        </div>
       </div>
+      {cuenta.bloqueadoPlazos && (
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          🔒 {tx('Crédito bloqueado: la membresía llegó al plazo máximo. Debe pasar a administración; el dueño revisa su situación y reactiva el crédito.')}
+        </div>
+      )}
+      {!cuenta.bloqueadoPlazos && cuenta.productoVencido && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          ⚠️ {tx('Tiene un crédito de producto vencido (no se pagó el viernes): no se le da más crédito de productos hasta que se ponga al corriente.')}
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[640px]">
           <thead>
@@ -203,9 +229,10 @@ function DetalleCuenta({ detalle, esDueno, puedeCobrar, esAdmin, onClose, onAbon
                 <td className="py-2 text-gray-500 whitespace-nowrap">{fecha(m.createdAt)}</td>
                 <td>
                   <span className={'px-2 py-0.5 rounded-full text-xs mr-1 ' + (m.tipo === 'ABONO' ? 'bg-emerald-100 text-emerald-800' : m.tipo === 'INTERES' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800')}>
-                    {m.tipo === 'CARGO' ? (m.pagoMembresiaId ? tx('Membresía') : tx('Compra')) : m.tipo === 'INTERES' ? tx('Interés') : `${tx('Abono')} · ${METODO[m.metodoPago] || m.metodoPago}`}
+                    {m.tipo === 'CARGO' ? (m.pagoMembresiaId ? tx('Membresía') : tx('Compra')) : m.mora ? tx('Mora') : m.tipo === 'INTERES' ? tx('Interés') : `${tx('Abono')} · ${METODO[m.metodoPago] || m.metodoPago}`}
                   </span>
                   <span className="text-gray-700">{m.nota}</span>
+                  {m.tipo === 'CARGO' && m.venceEl && <p className="text-xs text-gray-500">{tx('Vence el {0}', new Date(m.venceEl + 'T00:00:00').toLocaleDateString(LOCALE, { dateStyle: 'medium' }))}</p>}
                   {m.cancelado && <p className="text-xs text-red-600">{tx('Cancelado por')} {m.canceladoPorNombre}: {m.motivoCancelacion}</p>}
                 </td>
                 <td className="text-gray-600">{m.registradoPorNombre || tx('Sistema')}</td>

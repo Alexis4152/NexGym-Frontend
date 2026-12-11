@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as centrosApi from '../api/centros';
+import { listMembresiaPlanesActivos } from '../api/membresiaPlanes';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { applyBrandColor, brandPreview, COLOR_NEXORA, isValidHex } from '../utils/theme';
@@ -37,12 +38,27 @@ export default function CentroInfo() {
   const [form, setForm] = useState(null);
   const [subiendoLogo, setSubiendoLogo] = useState(false);
   const [domicilioErrors, setDomicilioErrors] = useState({});
+  // Catalogos para elegir lo elegible a credito a plazo.
+  const [planesCredito, setPlanesCredito] = useState([]);
+  const [vendiblesCredito, setVendiblesCredito] = useState([]);
   const { notify, confirmDialog } = useNotify();
   const centroId = user?.centroId || actingCentroId;
 
   useEffect(() => {
     if (centroId) centrosApi.getCentro(centroId).then(({ data }) => setForm(conDomicilio(data.data)));
   }, [centroId]);
+
+  useEffect(() => {
+    if (!centroId) return;
+    listMembresiaPlanesActivos().then(({ data }) => setPlanesCredito(data.data || [])).catch(() => {});
+    centrosApi.getArticulosVendibles(centroId).then(({ data }) => setVendiblesCredito(data.data || [])).catch(() => {});
+  }, [centroId]);
+
+  // Alterna un id dentro de un arreglo del form (planes/articulos elegibles a credito a plazo).
+  const toggleEnLista = (campo, id) => setForm((f) => {
+    const arr = Array.isArray(f[campo]) ? f[campo] : [];
+    return { ...f, [campo]: arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id] };
+  });
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -74,6 +90,9 @@ export default function CentroInfo() {
         creditoInteresVenta: numeroONull(form.creditoInteresVenta),
         creditoInteresDeuda: numeroONull(form.creditoInteresDeuda),
         creditoInteresDeudaDias: numeroONull(form.creditoInteresDeuda) ? numeroONull(form.creditoInteresDeudaDias) ?? 30 : null,
+        creditoMoraSemanal: numeroONull(form.creditoMoraSemanal),
+        creditoMembresiaPlazoMeses: numeroONull(form.creditoMembresiaPlazoMeses),
+        creditoMembresiaPlazoMaxMeses: numeroONull(form.creditoMembresiaPlazoMaxMeses),
       };
       const { data } = await centrosApi.updateCentro(centroId, payload);
       setForm(conDomicilio(data.data));
@@ -308,6 +327,83 @@ export default function CentroInfo() {
                     value={form.creditoInteresDeudaDias ?? ''} onChange={(e) => setForm({ ...form, creditoInteresDeudaDias: e.target.value })} /> días
                 </div>
               )}
+            </fieldset>
+          )}
+        </div>
+        <div className="border-t pt-4">
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" className="mt-1" disabled={!esDueno} checked={!!form.creditoPlazosActivo}
+              onChange={(e) => setForm({ ...form, creditoPlazosActivo: e.target.checked })} />
+            <span>
+              <span className="text-sm font-medium text-gray-700">Crédito a plazo (reglas de cobranza)</span>
+              <span className="block text-xs text-gray-400">
+                Régimen aparte del límite y los intereses de arriba. Membresías: se pagan dentro del mes (un pago por semana);
+                pasado el mes corre una mora semanal hasta el plazo máximo, y al llegar se bloquea el crédito hasta que el dueño lo reactive.
+                Productos: se liquidan cada viernes (en viernes solo se otorga si se paga ese mismo día).
+              </span>
+            </span>
+          </label>
+          {form.creditoPlazosActivo && (
+            <fieldset disabled={!esDueno} className="mt-3 ml-6 space-y-4">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+                Mora por semana vencida (membresías) $
+                <input type="number" min="0" step="0.01" className="input w-28" aria-label="Mora semanal"
+                  value={form.creditoMoraSemanal ?? ''} onChange={(e) => setForm({ ...form, creditoMoraSemanal: e.target.value })} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+                Plazo de la membresía
+                <input type="number" min="1" max="24" step="1" className="input w-20" aria-label="Plazo en meses"
+                  value={form.creditoMembresiaPlazoMeses ?? ''} onChange={(e) => setForm({ ...form, creditoMembresiaPlazoMeses: e.target.value })} /> mes(es);
+                se bloquea a los
+                <input type="number" min="1" max="24" step="1" className="input w-20" aria-label="Plazo máximo en meses"
+                  value={form.creditoMembresiaPlazoMaxMeses ?? ''} onChange={(e) => setForm({ ...form, creditoMembresiaPlazoMaxMeses: e.target.value })} /> mes(es)
+              </div>
+
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-1">Planes que pueden ir a crédito</p>
+                <label className="flex items-center gap-2 text-sm text-gray-600 mb-2 cursor-pointer">
+                  <input type="checkbox" checked={!!form.creditoPlazosTodosPlanes}
+                    onChange={(e) => setForm({ ...form, creditoPlazosTodosPlanes: e.target.checked })} />
+                  Todos los planes
+                </label>
+                {!form.creditoPlazosTodosPlanes && (
+                  <div className="flex flex-wrap gap-2">
+                    {planesCredito.length === 0 && <span className="text-xs text-gray-400">No hay planes activos.</span>}
+                    {planesCredito.map((p) => {
+                      const sel = (form.creditoPlanIds || []).includes(p.id);
+                      return (
+                        <button type="button" key={p.id} onClick={() => toggleEnLista('creditoPlanIds', p.id)}
+                          className={'px-3 py-1 rounded-full text-xs border ' + (sel ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-600 border-gray-300')}>
+                          {p.nombre}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-1">Productos que pueden ir a crédito</p>
+                <label className="flex items-center gap-2 text-sm text-gray-600 mb-2 cursor-pointer">
+                  <input type="checkbox" checked={!!form.creditoPlazosTodosArticulos}
+                    onChange={(e) => setForm({ ...form, creditoPlazosTodosArticulos: e.target.checked })} />
+                  Todos los productos
+                </label>
+                {!form.creditoPlazosTodosArticulos && (
+                  <div className="flex flex-wrap gap-2">
+                    {vendiblesCredito.length === 0 && <span className="text-xs text-gray-400">No hay productos vendibles.</span>}
+                    {vendiblesCredito.map((a) => {
+                      const sel = (form.creditoArticuloIds || []).includes(a.id);
+                      return (
+                        <button type="button" key={a.id} onClick={() => toggleEnLista('creditoArticuloIds', a.id)}
+                          className={'px-3 py-1 rounded-full text-xs border ' + (sel ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-600 border-gray-300')}>
+                          {a.nombre}{a.sucursalNombre ? ' · ' + a.sucursalNombre : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </fieldset>
           )}
         </div>
