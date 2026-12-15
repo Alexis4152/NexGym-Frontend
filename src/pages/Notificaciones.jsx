@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import * as notificacionesApi from '../api/notificaciones';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotify } from '../context/NotifyContext.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
+import { rutaDeNotificacion, etiquetaDestinoNotificacion } from '../utils/rutaNotificacion.js';
 
 const TIPO_LABEL = {
   MEMBRESIA_NUEVA: 'Membresía nueva',
@@ -57,6 +58,7 @@ export default function Notificaciones() {
   const [ejecutando, setEjecutando] = useState(null);
   const { notify, confirmDialog } = useNotify();
   const { isSuperAdmin } = useAuth();
+  const navigate = useNavigate();
 
   function cargar() {
     notificacionesApi.listNotificaciones(tab === 'no-leidas', page, size)
@@ -72,6 +74,13 @@ export default function Notificaciones() {
     if (n.leida) return;
     await notificacionesApi.marcarLeida(n.id);
     setPageData((pd) => ({ ...pd, content: pd.content.map((x) => (x.id === n.id ? { ...x, leida: true } : x)) }));
+  }
+
+  // Abrir la notificacion: la marca leida y lleva a la pantalla de lo que avisa.
+  async function handleAbrir(n) {
+    await handleLeer(n);
+    const ruta = rutaDeNotificacion(n);
+    if (ruta) navigate(ruta);
   }
 
   async function handleLeerTodas() {
@@ -141,7 +150,12 @@ export default function Notificaciones() {
       <div className="card divide-y divide-gray-50">
         {pageData.content.map((n) => (
           <div key={n.id} className={'py-3 flex items-start justify-between gap-4 ' + (!n.leida ? 'bg-brand-50/30 -mx-4 px-4' : '')}>
-            <div className="flex items-start gap-2">
+            <button
+              type="button"
+              onClick={() => handleAbrir(n)}
+              className="flex items-start gap-2 text-left flex-1 min-w-0 group"
+              title={rutaDeNotificacion(n) ? 'Ir a lo que notifica' : undefined}
+            >
               {!n.leida && <span className="w-1.5 h-1.5 rounded-full bg-brand-600 mt-1.5 shrink-0" />}
               <div className={n.leida ? 'ml-3.5' : ''}>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -151,16 +165,15 @@ export default function Notificaciones() {
                   )}
                   <span className="text-xs text-gray-400">{new Date(n.createdAt).toLocaleString('es-MX')}</span>
                 </div>
-                <p className="text-sm font-medium text-gray-800 mt-1">{n.titulo}</p>
+                <p className="text-sm font-medium text-gray-800 mt-1 group-hover:text-brand-700">{n.titulo}</p>
                 <p className="text-sm text-gray-600 whitespace-pre-line">{n.mensaje}</p>
               </div>
-            </div>
+            </button>
             <div className="flex flex-col items-end gap-2 shrink-0">
-              {n.alumnoId && (
-                <Link to={`/alumnos/${n.alumnoId}`} className="btn-chip">Ver alumno</Link>
-              )}
-              {(n.entidadTipo === 'APARTADO' || n.entidadTipo === 'APARTADO_PLAN') && (
-                <Link to={n.entidadTipo === 'APARTADO_PLAN' ? '/apartados?tab=planes' : '/apartados'} className="btn-chip">Ver apartado</Link>
+              {etiquetaDestinoNotificacion(n) && (
+                <button type="button" className="btn-chip" onClick={() => handleAbrir(n)}>
+                  {etiquetaDestinoNotificacion(n)}
+                </button>
               )}
               {!n.leida && (
                 <button className="btn-chip-neutro" onClick={() => handleLeer(n)}>Marcar leída</button>

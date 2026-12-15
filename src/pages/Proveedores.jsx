@@ -5,9 +5,11 @@ import Modal from '../components/Modal.jsx';
 import { confirmarGuardado } from '../utils/confirmaciones.js';
 
 const emptyProveedor = { nombre: '', contacto: '', telefono: '', email: '', notas: '' };
+const norm = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function Proveedores() {
   const [proveedores, setProveedores] = useState([]);
+  const [q, setQ] = useState('');
   const [modalProveedor, setModalProveedor] = useState(false);
   const [proveedorForm, setProveedorForm] = useState(emptyProveedor);
   const { notify, confirmDialog } = useNotify();
@@ -19,6 +21,11 @@ export default function Proveedores() {
   function loadProveedores() {
     proveedoresApi.listProveedores(0, 100).then(({ data }) => setProveedores(data.data.content));
   }
+
+  const query = norm(q.trim());
+  const proveedoresFiltrados = query
+    ? proveedores.filter((p) => norm(p.nombre).includes(query))
+    : proveedores;
 
   async function handleCrearProveedor(e) {
     e.preventDefault();
@@ -41,8 +48,18 @@ export default function Proveedores() {
         <button className="btn-primary" onClick={() => setModalProveedor(true)}>+ Proveedor</button>
       </div>
 
+      <div className="relative mb-4 max-w-md">
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none">🔎</span>
+        <input
+          className="input pl-9"
+          placeholder="Buscar proveedor por nombre..."
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {proveedores.map((p) => (
+        {proveedoresFiltrados.map((p) => (
           <div key={p.id} className="card">
             <h3 className="font-semibold text-gray-800">{p.nombre}</h3>
             <p className="text-xs text-gray-500">{p.contacto}</p>
@@ -50,6 +67,9 @@ export default function Proveedores() {
           </div>
         ))}
         {proveedores.length === 0 && <p className="text-sm text-gray-500">Aun no hay proveedores.</p>}
+        {proveedores.length > 0 && proveedoresFiltrados.length === 0 && (
+          <p className="text-sm text-gray-500">Ningún proveedor coincide con "{q}".</p>
+        )}
       </div>
 
       {modalProveedor && (

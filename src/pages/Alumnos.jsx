@@ -52,6 +52,9 @@ export default function Alumnos() {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
   const [q, setQ] = useState('');
+  const [estadoFiltro, setEstadoFiltro] = useState('');
+  const [disciplinaFiltro, setDisciplinaFiltro] = useState('');
+  const [creditoFiltro, setCreditoFiltro] = useState('');
   const [disciplinas, setDisciplinas] = useState([]);
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -154,10 +157,11 @@ export default function Alumnos() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, page, size]);
+  }, [q, estadoFiltro, disciplinaFiltro, creditoFiltro, page, size]);
 
   function load() {
-    alumnosApi.listAlumnos(q, page, size).then(({ data }) => setPageData(data.data));
+    alumnosApi.listAlumnos(q, page, size, { estado: estadoFiltro, disciplinaId: disciplinaFiltro, credito: creditoFiltro })
+      .then(({ data }) => setPageData(data.data));
   }
 
   function openCreate() {
@@ -282,10 +286,48 @@ export default function Alumnos() {
         </p>
       )}
 
-      <div className="flex gap-2 mb-4 max-w-md">
-        <input className="input flex-1" placeholder={tx('Buscar por nombre o escanea su QR...')} value={q}
-          onChange={(e) => { setPage(0); setQ(e.target.value); }} onKeyDown={handleBuscarKeyDown} />
-        <BotonEscanearQr onCodigo={escanearQrLista} />
+      <div className="flex flex-wrap gap-3 mb-4 items-end">
+        <div className="flex gap-2 flex-1 min-w-[240px]">
+          <input className="input flex-1" placeholder={tx('Buscar por nombre o escanea su QR...')} value={q}
+            onChange={(e) => { setPage(0); setQ(e.target.value); }} onKeyDown={handleBuscarKeyDown} />
+          <BotonEscanearQr onCodigo={escanearQrLista} />
+        </div>
+        {!esInstructor && (
+          <>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">{tx('Estado')}</label>
+              <select className="input w-40" value={estadoFiltro} onChange={(e) => { setPage(0); setEstadoFiltro(e.target.value); }}>
+                <option value="">{tx('Todos')}</option>
+                <option value="ACTIVO">{ESTADO_LABEL.ACTIVO}</option>
+                <option value="INACTIVO">{ESTADO_LABEL.INACTIVO}</option>
+                <option value="SUSPENDIDO">{ESTADO_LABEL.SUSPENDIDO}</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">{tx('Disciplinas')}</label>
+              <select className="input w-44" value={disciplinaFiltro} onChange={(e) => { setPage(0); setDisciplinaFiltro(e.target.value); }}>
+                <option value="">{tx('Todas')}</option>
+                {disciplinas.map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
+              </select>
+            </div>
+            {creditosActivo && (
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">{tx('Crédito')}</label>
+                <select className="input w-36" value={creditoFiltro} onChange={(e) => { setPage(0); setCreditoFiltro(e.target.value); }}>
+                  <option value="">{tx('Todos')}</option>
+                  <option value="true">{tx('Sí')}</option>
+                  <option value="false">{tx('No')}</option>
+                </select>
+              </div>
+            )}
+            {(estadoFiltro || disciplinaFiltro || creditoFiltro) && (
+              <button type="button" className="btn-secondary text-sm"
+                onClick={() => { setPage(0); setEstadoFiltro(''); setDisciplinaFiltro(''); setCreditoFiltro(''); }}>
+                {tx('Limpiar filtros')}
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       <div className="card overflow-x-auto">

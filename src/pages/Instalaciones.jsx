@@ -7,6 +7,7 @@ import * as sucursalesApi from '../api/sucursales';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
+import Pagination from '../components/Pagination.jsx';
 import { confirmarGuardado } from '../utils/confirmaciones.js';
 
 const emptyLugarForm = { sucursalId: '', nombre: '', usaDireccionSucursal: true, direccion: '', indicacion: '', notas: '', capacidadMaxima: '', disciplinaIds: [] };
@@ -25,7 +26,30 @@ export default function Instalaciones() {
   const { hasPermiso } = useAuth();
   const puedeAdministrar = hasPermiso('INSTALACIONES_ADMINISTRAR');
 
+  // Filtros + paginado en cliente (la lista completa ya viene cargada).
+  const [q, setQ] = useState('');
+  const [sucursalFiltro, setSucursalFiltro] = useState('');
+  const [disciplinaFiltro, setDisciplinaFiltro] = useState('');
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
+
   const unicaSucursal = sucursales.length === 1 ? sucursales[0] : null;
+
+  const query = normalizar(q);
+  const lugaresFiltrados = lugares.filter((l) => {
+    if (query && !normalizar(l.nombre).includes(query) && !normalizar(l.ubicacion).includes(query)) return false;
+    if (sucursalFiltro && String(l.sucursalId) !== String(sucursalFiltro)) return false;
+    // "Todas" (sin disciplinas) sirve para cualquier disciplina, así que también coincide.
+    if (disciplinaFiltro) {
+      const ids = l.disciplinaIds || [];
+      if (ids.length && !ids.includes(Number(disciplinaFiltro))) return false;
+    }
+    return true;
+  });
+  const totalPaginas = Math.max(1, Math.ceil(lugaresFiltrados.length / size));
+  const pagina = Math.min(page, totalPaginas - 1);
+  const lugaresPagina = lugaresFiltrados.slice(pagina * size, pagina * size + size);
+  const hayFiltros = q || sucursalFiltro || disciplinaFiltro;
 
   useEffect(() => {
     loadLugares();
@@ -125,6 +149,36 @@ export default function Instalaciones() {
         {puedeAdministrar && <button className="btn-primary" onClick={openCreateLugar}>+ Instalacion</button>}
       </div>
 
+      <div className="flex flex-wrap gap-3 mb-4 items-end">
+        <div className="flex-1 min-w-[220px]">
+          <label className="block text-xs text-gray-500 mb-1">Buscar</label>
+          <input className="input" placeholder="Nombre o ubicación..." value={q}
+            onChange={(e) => { setPage(0); setQ(e.target.value); }} />
+        </div>
+        {sucursales.length > 1 && (
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Sucursal</label>
+            <select className="input w-48" value={sucursalFiltro} onChange={(e) => { setPage(0); setSucursalFiltro(e.target.value); }}>
+              <option value="">Todas</option>
+              {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+            </select>
+          </div>
+        )}
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Disciplina</label>
+          <select className="input w-48" value={disciplinaFiltro} onChange={(e) => { setPage(0); setDisciplinaFiltro(e.target.value); }}>
+            <option value="">Todas</option>
+            {disciplinas.map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
+          </select>
+        </div>
+        {hayFiltros && (
+          <button type="button" className="btn-secondary text-sm"
+            onClick={() => { setPage(0); setQ(''); setSucursalFiltro(''); setDisciplinaFiltro(''); }}>
+            Limpiar filtros
+          </button>
+        )}
+      </div>
+
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -138,7 +192,7 @@ export default function Instalaciones() {
             </tr>
           </thead>
           <tbody>
-            {lugares.map((l) => (
+            {lugaresPagina.map((l) => (
               <tr key={l.id} className="border-b border-gray-50">
                 <td className="py-2 font-medium text-gray-800">{l.nombre}</td>
                 {sucursales.length > 1 && <td className="text-gray-600">{l.sucursalNombre}</td>}
@@ -158,15 +212,19 @@ export default function Instalaciones() {
                 )}
               </tr>
             ))}
-            {lugares.length === 0 && (
+            {lugaresFiltrados.length === 0 && (
               <tr>
                 <td colSpan={(sucursales.length > 1 ? 5 : 4) + (puedeAdministrar ? 1 : 0)} className="py-6 text-center text-gray-400">
-                  Aun no hay instalaciones registradas.
+                  {hayFiltros ? 'Ninguna instalación coincide con el filtro.' : 'Aun no hay instalaciones registradas.'}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+        <Pagination
+          page={pagina} totalPages={totalPaginas} onChange={setPage}
+          size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={lugaresFiltrados.length}
+        />
       </div>
 
       {modalLugar && (

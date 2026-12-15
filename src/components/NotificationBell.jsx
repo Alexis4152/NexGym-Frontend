@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import * as notificacionesApi from '../api/notificaciones';
+import { rutaDeNotificacion } from '../utils/rutaNotificacion';
 import { tx } from '../i18n';
 import { ding, guardarSonidoActivado, sonidoActivado } from '../utils/sonidoNotificacion';
 
-const POLL_MS = 60_000;
+const POLL_MS = 30_000;
 
 function tiempoRelativo(iso) {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -90,11 +91,16 @@ export default function NotificationBell() {
   useEffect(() => {
     cargarContador();
     const interval = setInterval(cargarContador, POLL_MS);
-    const onFocus = () => cargarContador();
+    // Revisa también al volver a la pestaña o a la ventana: así un aviso nuevo (p. ej. un
+    // apartado de la tienda en línea) aparece al instante en cuanto el usuario vuelve, sin
+    // esperar el siguiente poll.
+    const onFocus = () => { if (!document.hidden) cargarContador(); };
     document.addEventListener('visibilitychange', onFocus);
+    window.addEventListener('focus', onFocus);
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onFocus);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
@@ -123,13 +129,12 @@ export default function NotificationBell() {
       setCount((c) => Math.max(0, c - 1));
       if (ultimoConteo.current != null) ultimoConteo.current = Math.max(0, ultimoConteo.current - 1);
     }
-    // Apartados de la tienda en linea: llevan directo a la pestana correspondiente.
-    if (n.entidadTipo === 'APARTADO' || n.entidadTipo === 'APARTADO_PLAN') {
+    // Abrir la notificacion lleva directo a la pantalla de lo que avisa (inventario, clases,
+    // ficha del alumno, apartados, etc.).
+    const ruta = rutaDeNotificacion(n);
+    if (ruta) {
       setOpen(false);
-      navigate(n.entidadTipo === 'APARTADO_PLAN' ? '/apartados?tab=planes' : '/apartados');
-    } else if (n.alumnoId) {
-      setOpen(false);
-      navigate(`/alumnos/${n.alumnoId}`);
+      navigate(ruta);
     }
   }
 

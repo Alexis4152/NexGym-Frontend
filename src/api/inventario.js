@@ -23,6 +23,12 @@ export const deactivateArticulo = (id) => api.delete(`/inventario/articulos/${id
 export const ajustarStock = (id, delta, razon) =>
   api.post(`/inventario/articulos/${id}/ajustar-stock`, { delta, razon });
 
+// Faltantes por ingresar: líneas de compras recibidas (informativas) pendientes de sumar al stock.
+export const listFaltantesPorIngresar = (sucursalId = '') =>
+  api.get('/inventario/faltantes-por-ingresar', { params: { sucursalId: sucursalId || undefined } });
+export const ingresarFaltante = (itemId, cantidad, razon) =>
+  api.post(`/inventario/faltantes/${itemId}/ingresar`, { cantidad, razon: razon || undefined });
+
 export const listImagenesArticulo = (id) => api.get(`/inventario/articulos/${id}/imagenes`);
 export const subirImagenArticulo = (id, file) => {
   const formData = new FormData();

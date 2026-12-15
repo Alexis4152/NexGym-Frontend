@@ -1,6 +1,13 @@
 import api from './axios';
 
-export const listAsistencias = (page = 0, size = 20) => api.get('/asistencias', { params: { page, size } });
+export const listAsistencias = (page = 0, size = 20, { q = '', disciplinaId = '', desde = '', hasta = '' } = {}) =>
+  api.get('/asistencias', { params: {
+    page, size,
+    q: q || undefined,
+    disciplinaId: disciplinaId || undefined,
+    desde: desde || undefined,
+    hasta: hasta || undefined,
+  } });
 /**
  * A que puede entrar el alumno ahora: clases en horario y acceso libre, con la membresia
  * recomendada. Con `claseId` esa clase de hoy se incluye aunque ya este fuera de horario

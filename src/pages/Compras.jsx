@@ -6,8 +6,10 @@ import * as comprasApi from '../api/compras';
 import * as inventarioApi from '../api/inventario';
 import * as sucursalesApi from '../api/sucursales';
 import { useNotify } from '../context/NotifyContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
+import BuscadorSelect from '../components/BuscadorSelect.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
 
 const emptyItem = { sucursalId: '', articuloId: '', descripcion: '', cantidad: 1, costoUnitario: '' };
@@ -22,8 +24,8 @@ const metodoLabel = (m) => METODOS.find((x) => x.value === m)?.label || m || '-'
 const ESTADOS = {
   PENDIENTE: { label: 'Por recibir', clase: 'bg-amber-100 text-amber-700' },
   PLANEADA: { label: 'Planeada', clase: 'bg-slate-100 text-slate-700' },
-  RECIBIDA: { label: 'Recibida', clase: 'bg-emerald-100 text-emerald-700' },
-  REALIZADA: { label: 'Recibida', clase: 'bg-emerald-100 text-emerald-700' },
+  RECIBIDA: { label: 'Ingresada', clase: 'bg-emerald-100 text-emerald-700' },
+  REALIZADA: { label: 'Recibida · por ingresar', clase: 'bg-sky-100 text-sky-700' },
   CANCELADA: { label: 'Cancelada', clase: 'bg-red-100 text-red-700' },
 };
 const recibida = (estado) => estado === 'RECIBIDA' || estado === 'REALIZADA';
@@ -42,6 +44,19 @@ export default function Compras() {
   const [form, setForm] = useState(emptyForm);
   const [items, setItems] = useState([{ ...emptyItem }]);
   const { notify, confirmDialog } = useNotify();
+  const { user, isAdmin } = useAuth();
+
+  // Sucursales que el actor puede operar. El dueño/supervisor (isAdmin) opera todas; un
+  // encargado solo la(s) suya(s). Solo el dueño o un admin con 2+ sucursales eligen sucursal/caja;
+  // un encargado de una sola sucursal la tiene fija y no puede registrar para otra.
+  const idsPropias = [user?.sucursalId, ...(user?.sucursalesAdicionalesIds || [])]
+    .filter((x) => x != null)
+    .map(String);
+  const puedeElegirSucursal = isAdmin || idsPropias.length >= 2;
+  const sucursalesDisponibles = isAdmin ? sucursales : sucursales.filter((s) => idsPropias.includes(String(s.id)));
+  const sucursalFija = !puedeElegirSucursal && sucursalesDisponibles.length === 1
+    ? String(sucursalesDisponibles[0].id) : '';
+  const nuevoItem = () => ({ ...emptyItem, sucursalId: sucursalFija });
 
   useEffect(() => {
     proveedoresApi.listProveedores(0, 100).then(({ data }) => setProveedores(data.data.content));
@@ -60,15 +75,19 @@ export default function Compras() {
 
   function abrirNueva() {
     setForm(emptyForm);
-    setItems([{ ...emptyItem }]);
-    comprasApi.cajasConCorte().then(({ data }) => setCajas(data.data)).catch(() => setCajas([]));
+    setItems([nuevoItem()]);
+    comprasApi.cajasConCorte().then(({ data }) => {
+      setCajas(data.data);
+      // Si solo hay una caja con corte abierto en su alcance, se preselecciona.
+      if (data.data.length === 1) setForm((f) => ({ ...f, cajaId: String(data.data[0].cajaId) }));
+    }).catch(() => setCajas([]));
     setModalCompra(true);
   }
 
   function updateItem(i, patch) {
     setItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
   }
-  const addItem = () => setItems((prev) => [...prev, { ...emptyItem }]);
+  const addItem = () => setItems((prev) => [...prev, nuevoItem()]);
   const removeItem = (i) => setItems((prev) => prev.filter((_, idx) => idx !== i));
 
   const total = items.reduce((s, it) => s + Number(it.cantidad || 0) * Number(it.costoUnitario || 0), 0);
@@ -103,7 +122,7 @@ export default function Compras() {
           costoUnitario: Number(it.costoUnitario),
         })),
       });
-      notify('Compra registrada. El stock entra cuando la recibas.', 'success');
+      notify('Compra registrada. El stock entra cuando el inventario la ingrese.', 'success');
       setModalCompra(false);
       loadCompras();
     } catch (err) {
@@ -113,11 +132,11 @@ export default function Compras() {
 
   async function handleRecibir(c) {
     if (!(await confirmarAccion(confirmDialog,
-      '¿Recibir la compra? Se sumará el stock a cada sucursal indicada (los artículos nuevos se crearán).',
+      '¿Marcar la compra como recibida? No suma stock: el encargado del inventario la ingresará por sucursal desde "Faltantes por ingresar".',
       { title: 'Recibir compra', confirmLabel: 'Sí, recibir' }))) return;
     try {
       await comprasApi.recibirCompra(c.id);
-      notify('Compra recibida: inventario actualizado', 'success');
+      notify('Compra marcada como recibida. Queda pendiente de ingresar al inventario.', 'success');
       loadCompras();
     } catch (err) {
       notify(err.response?.data?.message || 'No se pudo recibir la compra', 'error');
@@ -183,10 +202,12 @@ export default function Compras() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Proveedor</label>
-                <select className="input" value={form.proveedorId} onChange={(e) => setForm({ ...form, proveedorId: e.target.value })}>
-                  <option value="">Selecciona...</option>
-                  {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-                </select>
+                <BuscadorSelect
+                  items={proveedores}
+                  value={form.proveedorId}
+                  onSelect={(id) => setForm({ ...form, proveedorId: id })}
+                  placeholder="Busca el proveedor..."
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Fecha planeada (opcional)</label>
@@ -248,24 +269,35 @@ export default function Compras() {
                 <label className="block text-sm font-medium text-gray-700">Artículos (define a qué sucursal va cada cantidad)</label>
                 <button type="button" className="btn-chip" onClick={addItem}>+ Agregar línea</button>
               </div>
+              <div className="grid grid-cols-12 gap-2 mb-1 px-0.5 text-[11px] font-medium text-gray-500">
+                <span className="col-span-3">Sucursal</span>
+                <span className="col-span-3">Artículo</span>
+                <span className="col-span-2">Descripción</span>
+                <span className="col-span-2">Cantidad</span>
+                <span className="col-span-2">Costo unit.</span>
+              </div>
               <div className="space-y-2">
                 {items.map((it, i) => {
                   const articulosSuc = articulos.filter((a) => String(a.sucursalId) === String(it.sucursalId));
                   return (
                     <div key={i} className="grid grid-cols-12 gap-2 items-center">
                       <select className="input col-span-3" value={it.sucursalId}
+                        disabled={!puedeElegirSucursal}
                         onChange={(e) => updateItem(i, { sucursalId: e.target.value, articuloId: '' })}>
                         <option value="">Sucursal...</option>
-                        {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                        {sucursalesDisponibles.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
                       </select>
-                      <select className="input col-span-3" value={it.articuloId} disabled={!it.sucursalId}
-                        onChange={(e) => {
-                          const art = articulosSuc.find((a) => String(a.id) === e.target.value);
-                          updateItem(i, { articuloId: e.target.value, descripcion: art ? art.nombre : it.descripcion });
-                        }}>
-                        <option value="">(Nuevo artículo)</option>
-                        {articulosSuc.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-                      </select>
+                      <BuscadorSelect
+                        className="col-span-3"
+                        items={articulosSuc}
+                        value={it.articuloId}
+                        disabled={!it.sucursalId}
+                        placeholder={it.sucursalId ? 'Busca o crea artículo...' : 'Elige sucursal primero'}
+                        displayLabel={it.articuloId ? undefined : it.descripcion}
+                        onSelect={(id, art) => updateItem(i, { articuloId: id, descripcion: art ? art.nombre : it.descripcion })}
+                        onCrearNuevo={(texto) => updateItem(i, { articuloId: '', descripcion: texto })}
+                        textoCrear="Nuevo artículo"
+                      />
                       <input maxLength={200} className="input col-span-2" placeholder="Descripción" value={it.descripcion} onChange={(e) => updateItem(i, { descripcion: e.target.value })} />
                       <input max="2147483647" className="input col-span-2" type="number" min="1" placeholder="Cant." value={it.cantidad} onChange={(e) => updateItem(i, { cantidad: e.target.value })} />
                       <input min="0" max="99999999.99" className="input col-span-2" type="number" step="0.01" placeholder="Costo" value={it.costoUnitario} onChange={(e) => updateItem(i, { costoUnitario: e.target.value })} />
@@ -304,14 +336,20 @@ export default function Compras() {
             </div>
             {!recibida(modalDetalle.estado) && modalDetalle.estado !== 'CANCELADA' && (
               <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
-                El stock aún no se aplica al inventario. Usa "Recibir" para sumarlo a cada sucursal.
+                Compras es informativo: el stock se aplica cuando Inventario ingresa las cantidades
+                recibidas. Usa "Recibir" para enviarla a "Faltantes por ingresar".
+              </p>
+            )}
+            {modalDetalle.estado === 'REALIZADA' && (
+              <p className="text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded px-3 py-2">
+                Pendiente de ingresar al inventario (Inventario → Faltantes por ingresar).
               </p>
             )}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-gray-500 border-b border-gray-100">
-                    <th className="py-1">Artículo</th><th>Sucursal</th><th className="text-center">Cant.</th><th className="text-right">Costo</th><th className="text-right">Subtotal</th>
+                    <th className="py-1">Artículo</th><th>Sucursal</th><th className="text-center">Cant.</th><th className="text-center">Ingresado</th><th className="text-right">Costo</th><th className="text-right">Subtotal</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -320,6 +358,7 @@ export default function Compras() {
                       <td className="py-1 text-gray-800">{it.descripcion}{!it.articuloId && <span className="text-xs text-brand-600"> (nuevo)</span>}</td>
                       <td className="text-gray-600">{it.sucursalNombre || '-'}</td>
                       <td className="text-center">{it.cantidad}</td>
+                      <td className={'text-center ' + ((it.cantidadIngresada || 0) >= it.cantidad ? 'text-emerald-600' : 'text-amber-600')}>{it.cantidadIngresada || 0}</td>
                       <td className="text-right">${Number(it.costoUnitario).toFixed(2)}</td>
                       <td className="text-right">${(it.cantidad * Number(it.costoUnitario)).toFixed(2)}</td>
                     </tr>

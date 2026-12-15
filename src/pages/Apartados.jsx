@@ -17,7 +17,7 @@ import { LOCALE, tx } from '../i18n';
 
 // Cada cuanto se revisa si llegaron apartados nuevos de la tienda en linea mientras esta
 // pantalla esta abierta (aviso propio de este modulo, aparte de la campana global).
-const POLL_PENDIENTES_MS = 30_000;
+const POLL_PENDIENTES_MS = 20_000;
 
 const ESTADOS = ['PENDIENTE', 'ACTIVO', 'COMPLETADO', 'CANCELADO', 'VENCIDO'];
 const ESTADO_COLOR = {
@@ -116,16 +116,38 @@ export default function Apartados() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtros, page, size]);
 
+  // El intervalo vive una sola vez (deps []), pero load/revisarPendientes se recrean en cada
+  // render con los filtros/página actuales: las refs dejan que el tick siempre use la versión
+  // vigente (si no, el poll se quedaría con los filtros del primer render).
+  const loadRef = useRef(() => {});
+  const revisarRef = useRef(() => {});
+
   useEffect(() => {
-    revisarPendientes();
-    const interval = setInterval(revisarPendientes, POLL_PENDIENTES_MS);
-    return () => clearInterval(interval);
+    revisarRef.current();
+    // Cada tick refresca la lista (productos y planes) con los filtros actuales, SIN esperar a
+    // que suba el conteo de pendientes: así aparecen apartados nuevos y cambios de estado solos.
+    function tick() {
+      loadRef.current();
+      setRecargarPlanes((x) => x + 1);
+      revisarRef.current();
+    }
+    const interval = setInterval(tick, POLL_PENDIENTES_MS);
+    // También al volver a la pestaña/ventana, para que se vea al instante al regresar.
+    const alEnfocar = () => { if (!document.hidden) tick(); };
+    document.addEventListener('visibilitychange', alEnfocar);
+    window.addEventListener('focus', alEnfocar);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', alEnfocar);
+      window.removeEventListener('focus', alEnfocar);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function load() {
     apartadosApi.listApartados(filtros, page, size).then(({ data }) => setPageData(data.data));
   }
+  loadRef.current = load;
 
   async function revisarPendientes() {
     try {
@@ -135,10 +157,9 @@ export default function Apartados() {
       if (previo) {
         const masProductos = Math.max(0, actual.productos - previo.productos);
         const masPlanes = Math.max(0, actual.planes - previo.planes);
+        // La lista se refresca sola en cada tick; aquí solo marcamos el badge de "nuevos".
         if (masProductos > 0 || masPlanes > 0) {
           setNuevos((n) => ({ productos: n.productos + masProductos, planes: n.planes + masPlanes }));
-          if (masProductos > 0) load();
-          if (masPlanes > 0) setRecargarPlanes((x) => x + 1);
         }
       }
       pendientesPrevios.current = actual;
@@ -147,6 +168,7 @@ export default function Apartados() {
       // Sin permiso o sin red: el aviso simplemente no se muestra.
     }
   }
+  revisarRef.current = revisarPendientes;
 
   function despuesDeCambio() {
     load();

@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as asistenciasApi from '../api/asistencias';
 import * as alumnosApi from '../api/alumnos';
+import * as disciplinasApi from '../api/disciplinas';
 import { useNotify } from '../context/NotifyContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import CamaraScanner from '../components/CamaraScanner.jsx';
+import Pagination from '../components/Pagination.jsx';
 import AvisoSinLugar from '../components/AvisoSinLugar.jsx';
 import AnularAsistenciaModal from '../components/AnularAsistenciaModal.jsx';
 import PasarListaClase from '../components/PasarListaClase.jsx';
@@ -58,7 +60,15 @@ export default function Asistencia() {
 /** Mostrador: escanea o busca al alumno y el sistema propone a que puede entrar ahora. */
 function PasarListaRecepcion({ puedeRegistrar }) {
   const [resultados, setResultados] = useState([]);
-  const [hoy, setHoy] = useState([]);
+  const [registros, setRegistros] = useState({ content: [], totalPages: 0, totalElements: 0 });
+  // Filtros + paginado de "Últimos registros".
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(20);
+  const [qReg, setQReg] = useState('');
+  const [discReg, setDiscReg] = useState('');
+  const [desdeReg, setDesdeReg] = useState('');
+  const [hastaReg, setHastaReg] = useState('');
+  const [disciplinas, setDisciplinas] = useState([]);
   // Opciones del alumno identificado cuando hay que elegir (varias, sin lugar apartado, o ninguna disponible).
   const [seleccion, setSeleccion] = useState(null);
   const [membresiaPorOpcion, setMembresiaPorOpcion] = useState({});
@@ -71,7 +81,15 @@ function PasarListaRecepcion({ puedeRegistrar }) {
   const lector = useLectorQr(procesarQr);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  useEffect(() => { loadHoy(); }, []);
+  useEffect(() => {
+    disciplinasApi.listDisciplinasActivas().then(({ data }) => setDisciplinas(data.data)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(loadHoy, 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qReg, discReg, desdeReg, hastaReg, page, size]);
 
   // Desde el aviso de la pantalla de acceso ("Registrar en recepción"): abre las opciones de ese alumno.
   useEffect(() => {
@@ -90,7 +108,8 @@ function PasarListaRecepcion({ puedeRegistrar }) {
   }, [lector.valor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function loadHoy() {
-    asistenciasApi.listAsistencias(0, 20).then(({ data }) => setHoy(data.data.content));
+    asistenciasApi.listAsistencias(page, size, { q: qReg, disciplinaId: discReg, desde: desdeReg, hasta: hastaReg })
+      .then(({ data }) => setRegistros(data.data));
   }
 
   function listoParaElSiguiente() {
@@ -306,6 +325,34 @@ function PasarListaRecepcion({ puedeRegistrar }) {
 
       <div className="card">
         <h2 className="font-semibold text-gray-800 mb-3">Últimos registros</h2>
+        <div className="flex flex-wrap gap-3 mb-4 items-end">
+          <div className="flex-1 min-w-[200px]">
+            <label className="block text-xs text-gray-500 mb-1">Buscar alumno</label>
+            <input className="input" placeholder="Nombre del alumno..." value={qReg}
+              onChange={(e) => { setPage(0); setQReg(e.target.value); }} />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Disciplina</label>
+            <select className="input w-44" value={discReg} onChange={(e) => { setPage(0); setDiscReg(e.target.value); }}>
+              <option value="">Todas</option>
+              {disciplinas.map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Desde</label>
+            <input type="date" className="input w-40" value={desdeReg} onChange={(e) => { setPage(0); setDesdeReg(e.target.value); }} />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Hasta</label>
+            <input type="date" className="input w-40" value={hastaReg} onChange={(e) => { setPage(0); setHastaReg(e.target.value); }} />
+          </div>
+          {(qReg || discReg || desdeReg || hastaReg) && (
+            <button type="button" className="btn-secondary text-sm"
+              onClick={() => { setPage(0); setQReg(''); setDiscReg(''); setDesdeReg(''); setHastaReg(''); }}>
+              Limpiar filtros
+            </button>
+          )}
+        </div>
         <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -319,7 +366,7 @@ function PasarListaRecepcion({ puedeRegistrar }) {
             </tr>
           </thead>
           <tbody>
-            {hoy.map((a) => (
+            {registros.content.map((a) => (
               <tr key={a.id} className="border-b border-gray-50">
                 <td className="py-2 text-gray-800">{a.alumnoNombre}</td>
                 <td className="text-gray-600">
@@ -341,12 +388,18 @@ function PasarListaRecepcion({ puedeRegistrar }) {
                 )}
               </tr>
             ))}
-            {hoy.length === 0 && (
-              <tr><td colSpan={puedeRegistrar ? 6 : 5} className="py-6 text-center text-gray-400">Aún no hay asistencias registradas</td></tr>
+            {registros.content.length === 0 && (
+              <tr><td colSpan={puedeRegistrar ? 6 : 5} className="py-6 text-center text-gray-400">
+                {(qReg || discReg || desdeReg || hastaReg) ? 'Ningún registro coincide con el filtro' : 'Aún no hay asistencias registradas'}
+              </td></tr>
             )}
           </tbody>
         </table>
         </div>
+        <Pagination
+          page={page} totalPages={registros.totalPages} onChange={setPage}
+          size={size} onSizeChange={(n) => { setPage(0); setSize(n); }} totalElements={registros.totalElements}
+        />
       </div>
 
       {anulando && <AnularAsistenciaModal asistencia={anulando} onClose={() => setAnulando(null)} onAnulada={loadHoy} />}

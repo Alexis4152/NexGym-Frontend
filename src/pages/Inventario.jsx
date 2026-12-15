@@ -11,6 +11,7 @@ import Pagination from '../components/Pagination.jsx';
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 import CamposTopeDescuento from '../components/CamposTopeDescuento.jsx';
 import MovimientosInventario from '../components/MovimientosInventario.jsx';
+import FaltantesPorIngresar from '../components/FaltantesPorIngresar.jsx';
 import { prepararImagen, errorSubirImagen, TIPOS_IMAGEN, MAX_IMAGE_MB } from '../utils/imagenes.js';
 
 const emptyForm = {
@@ -298,7 +299,7 @@ export default function Inventario() {
       </div>
 
       <div className="flex gap-1 mb-6 border-b border-gray-200">
-        {[{ id: 'articulos', label: 'Artículos' }, { id: 'movimientos', label: 'Movimientos' }].map((t) => (
+        {[{ id: 'articulos', label: 'Artículos' }, { id: 'faltantes', label: 'Faltantes por ingresar' }, { id: 'movimientos', label: 'Movimientos' }].map((t) => (
           <button
             key={t.id}
             type="button"
@@ -313,6 +314,15 @@ export default function Inventario() {
 
       {tab === 'movimientos' && (
         <MovimientosInventario sucursales={sucursales} veTodasLasSucursales={veTodasLasSucursales} />
+      )}
+
+      {tab === 'faltantes' && (
+        <FaltantesPorIngresar
+          sucursales={sucursales}
+          veTodasLasSucursales={veTodasLasSucursales}
+          puedeIngresar={hasPermiso('INVENTARIO_ENTRADA')}
+          onIngresado={load}
+        />
       )}
 
       {tab === 'articulos' && (
