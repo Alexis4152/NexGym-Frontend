@@ -8,7 +8,20 @@ import { applyBrandColor, brandPreview, COLOR_NEXORA, isValidHex } from '../util
 import { confirmarAccion, confirmarGuardado } from '../utils/confirmaciones.js';
 import DomicilioForm, { domicilioDesde, validarDomicilio, erroresDomicilioDelServidor } from '../components/DomicilioForm.jsx';
 import DiasInhabilesCentro from '../components/DiasInhabilesCentro.jsx';
+import SelectorElegiblesCredito from '../components/SelectorElegiblesCredito.jsx';
 import { prepararImagen, errorSubirImagen } from '../utils/imagenes.js';
+
+// Días de la semana para el día límite de pago de productos a crédito (name() de DayOfWeek en el back).
+const DIAS_SEMANA = [
+  { value: 'MONDAY', label: 'Lunes' },
+  { value: 'TUESDAY', label: 'Martes' },
+  { value: 'WEDNESDAY', label: 'Miércoles' },
+  { value: 'THURSDAY', label: 'Jueves' },
+  { value: 'FRIDAY', label: 'Viernes' },
+  { value: 'SATURDAY', label: 'Sábado' },
+  { value: 'SUNDAY', label: 'Domingo' },
+];
+const nombreDiaSemana = (v) => (DIAS_SEMANA.find((d) => d.value === v)?.label || 'Viernes').toLowerCase();
 
 // El backend manda `domicilio` null mientras no se capture; el formulario siempre trabaja con un objeto.
 const conDomicilio = (c) => ({ ...c, domicilio: domicilioDesde(c.domicilio), direccionAnterior: !c.domicilio && c.direccion ? c.direccion : '' });
@@ -23,51 +36,6 @@ const PESTANAS = [
   { id: 'notificaciones', label: '🔔 Notificaciones' },
   { id: 'operacion', label: '📅 Días de operación' },
 ];
-
-// Selector de muchos elementos (planes/productos) con atajo "todos", buscador, resumen de
-// seleccionados y tope de resultados: evita listas kilometricas cuando hay N opciones.
-function ChipSelectorCredito({ titulo, items, seleccionados, onToggle, todos, onTodos, labelTodos, placeholder, vacio }) {
-  const [q, setQ] = useState('');
-  const TOPE = 60; // tope de chips a la vista cuando no se busca; el buscador llega al resto
-  const norm = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const etiqueta = (it) => it.nombre + (it.sucursalNombre ? ' · ' + it.sucursalNombre : '');
-  const ids = Array.isArray(seleccionados) ? seleccionados : [];
-  const query = norm(q.trim());
-  // Lista siempre visible; al escribir solo se filtra.
-  const visibles = query ? items.filter((it) => norm(etiqueta(it)).includes(query)) : items;
-  const mostrados = visibles.slice(0, TOPE);
-  const chip = (it) => {
-    const activo = ids.includes(it.id);
-    return (
-      <button type="button" key={it.id} onClick={() => onToggle(it.id)}
-        className={'px-3 py-1 rounded-full text-xs border ' + (activo ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-600 border-gray-300')}>
-        {etiqueta(it)}{activo ? ' ✕' : ''}
-      </button>
-    );
-  };
-  return (
-    <div>
-      <p className="text-sm font-medium text-gray-700 mb-1">{titulo} {ids.length > 0 && <span className="text-xs font-normal text-gray-400">({ids.length} seleccionado{ids.length === 1 ? '' : 's'})</span>}</p>
-      <label className="flex items-center gap-2 text-sm text-gray-600 mb-2 cursor-pointer">
-        <input type="checkbox" checked={!!todos} onChange={(e) => onTodos(e.target.checked)} />
-        {labelTodos}
-      </label>
-      {!todos && (
-        <div className="space-y-2">
-          {items.length === 0 && <p className="text-xs text-gray-400">{vacio}</p>}
-          {items.length > 0 && (
-            <input className="input w-full max-w-sm" placeholder={placeholder} value={q} onChange={(e) => setQ(e.target.value)} />
-          )}
-          <div className="flex flex-wrap gap-2 items-center">
-            {items.length > 0 && visibles.length === 0 && <span className="text-xs text-gray-400">Sin coincidencias.</span>}
-            {mostrados.map((it) => chip(it))}
-            {visibles.length > TOPE && <span className="text-xs text-gray-400">y {visibles.length - TOPE} más… usa el buscador</span>}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function CentroInfo() {
   // Lo capturado vive en form: al cambiar de pestaña no se pierde, y Guardar guarda todas.
@@ -98,12 +66,6 @@ export default function CentroInfo() {
     listMembresiaPlanesActivos().then(({ data }) => setPlanesCredito(data.data || [])).catch(() => {});
     centrosApi.getArticulosVendibles(centroId).then(({ data }) => setVendiblesCredito(data.data || [])).catch(() => {});
   }, [centroId]);
-
-  // Alterna un id dentro de un arreglo del form (planes/articulos elegibles a credito a plazo).
-  const toggleEnLista = (campo, id) => setForm((f) => {
-    const arr = Array.isArray(f[campo]) ? f[campo] : [];
-    return { ...f, [campo]: arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id] };
-  });
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -384,7 +346,8 @@ export default function CentroInfo() {
               <span className="block text-xs text-gray-400">
                 Régimen aparte del límite y los intereses de arriba. Membresías: se pagan dentro del mes (un pago por semana);
                 pasado el mes corre una mora semanal hasta el plazo máximo, y al llegar se bloquea el crédito hasta que el dueño lo reactive.
-                Productos: se liquidan cada viernes (en viernes solo se otorga si se paga ese mismo día).
+                Productos: se liquidan cada {nombreDiaSemana(form.creditoProductoDiaPago)} (ese día solo se otorga si se paga el mismo día;
+                si pasa sin pagarse, debe pagarlo antes de darle crédito en más productos).
               </span>
             </span>
           </label>
@@ -403,15 +366,25 @@ export default function CentroInfo() {
                 <input type="number" min="1" max="24" step="1" className="input w-20" aria-label="Plazo máximo en meses"
                   value={form.creditoMembresiaPlazoMaxMeses ?? ''} onChange={(e) => setForm({ ...form, creditoMembresiaPlazoMaxMeses: e.target.value })} /> mes(es)
               </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+                Día límite de pago de los productos a crédito:
+                <select className="input w-40" aria-label="Día límite de pago de productos"
+                  value={form.creditoProductoDiaPago || 'FRIDAY'}
+                  onChange={(e) => setForm({ ...form, creditoProductoDiaPago: e.target.value })}>
+                  {DIAS_SEMANA.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+                </select>
+              </div>
 
-              <ChipSelectorCredito titulo="Planes que pueden ir a crédito" items={planesCredito}
-                seleccionados={form.creditoPlanIds} onToggle={(id) => toggleEnLista('creditoPlanIds', id)}
+              <SelectorElegiblesCredito titulo="Planes que pueden ir a crédito" items={planesCredito}
+                seleccionados={form.creditoPlanIds} onChange={(ids) => setForm({ ...form, creditoPlanIds: ids })}
                 todos={form.creditoPlazosTodosPlanes} onTodos={(v) => setForm({ ...form, creditoPlazosTodosPlanes: v })}
+                disabled={!esDueno} textoBoton="Elegir planes…"
                 labelTodos="Todos los planes" placeholder="Buscar plan por nombre..." vacio="No hay planes activos." />
 
-              <ChipSelectorCredito titulo="Productos que pueden ir a crédito" items={vendiblesCredito}
-                seleccionados={form.creditoArticuloIds} onToggle={(id) => toggleEnLista('creditoArticuloIds', id)}
+              <SelectorElegiblesCredito titulo="Productos que pueden ir a crédito" items={vendiblesCredito}
+                seleccionados={form.creditoArticuloIds} onChange={(ids) => setForm({ ...form, creditoArticuloIds: ids })}
                 todos={form.creditoPlazosTodosArticulos} onTodos={(v) => setForm({ ...form, creditoPlazosTodosArticulos: v })}
+                disabled={!esDueno} textoBoton="Elegir productos…"
                 labelTodos="Todos los productos" placeholder="Buscar producto o sucursal..." vacio="No hay productos vendibles." />
             </fieldset>
           )}
