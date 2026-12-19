@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
-import { applyDefaultBrand } from '../utils/theme';
+import { useState } from 'react';
 import { tx } from '../i18n';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import * as authApi from '../api/auth';
 import { useNotify } from '../context/NotifyContext.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import { confirmarAccion } from '../utils/confirmaciones.js';
+import PaseLayout from '../components/login/PaseLayout.jsx';
+import useLoginTheme from '../components/login/useLoginTheme.js';
 
 export default function ResetPassword() {
-  // Aun sin centro: color por defecto (igual que DemoPV).
-  useEffect(() => { applyDefaultBrand(); }, []);
+  // Mismo pase de acceso y tema del mes que el Login.
+  const theme = useLoginTheme();
   const [searchParams] = useSearchParams();
   // Si llega desde el enlace del correo (?token=...) se precarga solo; si el usuario
   // prefirio copiar el codigo a mano, el campo sigue editable igual que antes.
@@ -44,27 +45,27 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <form onSubmit={handleSubmit} className="card w-full max-w-sm">
-        <h1 className="text-lg font-bold text-gray-800 mb-4">{tx('Restablecer contraseña')}</h1>
-        <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Código recibido por correo')}</label>
-        <input maxLength={255} className="input mb-4" value={token} onChange={(e) => setToken(e.target.value)} />
-        <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Nueva contraseña')}</label>
-        <PasswordInput
-          className="mb-4"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-        />
-        <label className="block text-sm font-medium text-gray-700 mb-1">{tx('Confirmar contraseña')}</label>
-        <PasswordInput
-          className="mb-4"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-        />
-        <button className="btn-primary w-full" disabled={loading}>
+    <PaseLayout theme={theme} titulo={tx('Restablecer contraseña')} subtitulo={tx('Escribe el código del correo y tu nueva contraseña.')}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="reset-token" className="mb-1.5 block text-sm font-medium text-gray-700">{tx('Código recibido por correo')}</label>
+          <input id="reset-token" maxLength={255} className="input py-2.5" value={token} onChange={(e) => setToken(e.target.value)} />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-gray-700">{tx('Nueva contraseña')}</label>
+          <PasswordInput autoComplete="new-password" inputClassName="py-2.5" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-gray-700">{tx('Confirmar contraseña')}</label>
+          <PasswordInput autoComplete="new-password" inputClassName="py-2.5" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+        </div>
+        <button className="btn-primary w-full py-2.5 text-sm font-semibold" disabled={loading}>
           {loading ? tx('Guardando...') : tx('Restablecer')}
         </button>
       </form>
-    </div>
+      <Link to="/login" className="btn-chip-neutro mx-auto mt-5 flex w-fit">
+        {tx('Volver a iniciar sesión')}
+      </Link>
+    </PaseLayout>
   );
 }

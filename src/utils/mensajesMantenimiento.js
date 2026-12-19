@@ -22,6 +22,35 @@ export function mensajeMantenimientoProgramado(inicio, fin) {
     + 'Durante ese tiempo el sistema podría no estar disponible. Agradecemos tu paciencia.', cuando);
 }
 
+/**
+ * Piezas del aviso del Login en formato calendario (components/login/AvisoMantenimiento): la hoja
+ * del calendario (mes, dia, dia de la semana), el titulo y la linea del horario.
+ */
+export function piezasAvisoMantenimiento(inicio, fin, enCurso) {
+  const ini = new Date(inicio);
+  const ter = new Date(fin);
+  const hora = (d) => d.toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' });
+  const mayuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const diaHoja = enCurso ? new Date() : ini;
+  const mismoDia = ini.toDateString() === ter.toDateString();
+  const diaCorto = (d) => d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric' }).replace(/\./g, '').replace(',', '');
+  return {
+    hojaArriba: enCurso ? tx('HOY') : diaHoja.toLocaleDateString(LOCALE, { month: 'short' }).replace('.', '').toUpperCase(),
+    diaNum: diaHoja.getDate(),
+    diaSemana: diaHoja.toLocaleDateString(LOCALE, { weekday: 'short' }).replace('.', '').toUpperCase(),
+    antetitulo: enCurso ? tx('ACCESO DE ADMINISTRADOR') : tx('MANTENIMIENTO PROGRAMADO'),
+    titulo: enCurso ? tx('Mantenimiento en curso') : mayuscula(formatoDia(inicio)),
+    horario: enCurso
+      ? tx('Termina aprox. a las {0}', hora(ter))
+      : mismoDia
+        ? tx('De {0} a {1} (aprox.)', hora(ini), hora(ter))
+        : tx('Del {0}, {1}, al {2}, {3} (aprox.)', diaCorto(ini), hora(ini), diaCorto(ter), hora(ter)),
+    texto: enCurso
+      ? tx('Solo el super admin puede entrar mientras termina el mantenimiento.')
+      : tx('El sistema podría no estar disponible en ese horario. Agradecemos tu paciencia.'),
+  };
+}
+
 /** Aviso MIENTRAS la ventana está en curso (fase EN_CURSO). */
 export function mensajeMantenimientoEnCurso(fin) {
   return tx('Estimado usuario: en este momento estamos realizando mantenimiento al sistema. '
