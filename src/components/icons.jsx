@@ -267,3 +267,11 @@ export const ScaleIcon = (props) => (
     <path d="m6 7-3 7a3 3 0 0 0 6 0Z" /><path d="m18 7-3 7a3 3 0 0 0 6 0Z" />
   </svg>
 )
+
+export const DownloadIcon = (props) => (
+  <svg {...base} {...props}>
+    <path d="M12 3v12" />
+    <path d="m7 10 5 5 5-5" />
+    <path d="M5 21h14" />
+  </svg>
+)

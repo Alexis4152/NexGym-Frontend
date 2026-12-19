@@ -1,5 +1,6 @@
 import IconButton from '../../components/IconButton.jsx';
-import { EyeIcon, ScaleIcon } from '../../components/icons.jsx';
+import { EyeIcon, ScaleIcon, DownloadIcon, MailIcon } from '../../components/icons.jsx';
+import { useNotify } from '../../context/NotifyContext.jsx';
 import { useEffect, useState } from 'react';
 import * as cortesCajaApi from '../../api/cortesCaja';
 import * as sucursalesApi from '../../api/sucursales';
@@ -22,6 +23,21 @@ function cerradoPorLabel(c) {
   return c.cerradoPorNombre || 'Sistema';
 }
 
+// Estado del reporte de fin de dia (el Excel que se manda por correo al cerrar el dia de la caja).
+function finDiaBadge(c) {
+  if (!c.finDiaDisponible) return null;
+  if (c.finDiaEstado === 'ENVIADO') {
+    if (c.finDiaReenviadoEn) return { label: 'Reenviado', clase: 'bg-sky-100 text-sky-700', title: `Reenviado el ${fmtFecha(c.finDiaReenviadoEn)}` };
+    return c.finDiaDisparo === 'PROGRAMADO'
+      ? { label: 'Enviado automático', clase: 'bg-emerald-100 text-emerald-700', title: `Fin de día programado · ${fmtFecha(c.finDiaEnviadoEn)}` }
+      : { label: 'Enviado', clase: 'bg-emerald-100 text-emerald-700', title: `Enviado el ${fmtFecha(c.finDiaEnviadoEn)}` };
+  }
+  if (c.finDiaEstado === 'PENDIENTE') return { label: 'Reintentando', clase: 'bg-amber-100 text-amber-700', title: c.finDiaError || 'Se reintenta cada 5 minutos hasta las 5 a. m.' };
+  if (c.finDiaEstado === 'FALLIDO') return { label: 'No enviado', clase: 'bg-red-100 text-red-700', title: c.finDiaError || 'No se pudo enviar' };
+  // Cortes de antes de guardar el reporte: se pueden descargar o reenviar, pero no hay registro del envio.
+  return { label: 'Sin registro', clase: 'bg-gray-100 text-gray-500', title: 'Corte anterior al registro de envíos' };
+}
+
 // Pestaña "Historial": cortes con filtros (Dueño/SUPER_ADMIN filtra libre; Encargado ve los de
 // su sucursal; el resto, los propios) y detalle con entrega, arqueo, membresias y movimientos.
 // Los administradores resuelven aqui las diferencias de arqueo ("Resolver").
@@ -29,6 +45,11 @@ export default function HistorialTab({ onCambio }) {
   const { isSupervisor, isSuperAdmin, isEncargadoOSuperior } = useAuth();
   const puedeFiltrar = isSupervisor || isSuperAdmin;
   const esAdmin = isSuperAdmin || isEncargadoOSuperior;
+  // Reporte de fin de dia: descargar el Excel solo el dueño (SUPERVISOR) y el super admin (son
+  // los ingresos del dia); reenviarlo por correo, del encargado en adelante.
+  const puedeDescargarFinDia = isSuperAdmin || isSupervisor;
+  const { notify, confirmDialog } = useNotify();
+  const [enviando, setEnviando] = useState(null);
   const [historial, setHistorial] = useState({ content: [], totalPages: 0 });
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
@@ -57,6 +78,41 @@ export default function HistorialTab({ onCambio }) {
   async function abrirResolver(c) {
     const { data } = await cortesCajaApi.getCorteCaja(c.id);
     setResolver(data.data);
+  }
+
+  async function descargarFinDia(c) {
+    try {
+      const { data, headers } = await cortesCajaApi.descargarReporteFinDia(c.id);
+      const nombre = /filename="?([^";]+)"?/.exec(headers['content-disposition'] || '')?.[1] || `fin-de-dia-${c.id}.xlsx`;
+      const url = URL.createObjectURL(data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nombre;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      let mensaje = 'No se pudo descargar el reporte';
+      // Con responseType blob el error tambien llega como Blob.
+      try { mensaje = JSON.parse(await err.response.data.text()).message || mensaje; } catch { /* sin detalle */ }
+      notify(mensaje, 'error');
+    }
+  }
+
+  async function reenviarFinDia(c) {
+    const ok = await confirmDialog(`¿Reenviar por correo el reporte de fin de día de ${c.cajaNombre || 'la caja'}? Se manda a los destinatarios configurados del centro.`, {
+      title: 'Reenviar reporte de fin de día', confirmLabel: 'Reenviar',
+    });
+    if (!ok) return;
+    setEnviando(c.id);
+    try {
+      const { data } = await cortesCajaApi.reenviarReporteFinDia(c.id);
+      notify(data.message || 'Reporte de fin de día reenviado', data.data?.finDiaEstado === 'ENVIADO' ? 'success' : 'error');
+      cargar();
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudo reenviar el reporte', 'error');
+    } finally {
+      setEnviando(null);
+    }
   }
 
   function actualizarFiltro(campo, valor) {
@@ -123,6 +179,7 @@ export default function HistorialTab({ onCambio }) {
               <th>Contado</th>
               <th>Arqueo</th>
               <th>Estado</th>
+              <th>Fin de día</th>
               <th></th>
             </tr>
           </thead>
@@ -144,11 +201,27 @@ export default function HistorialTab({ onCambio }) {
                   </div>
                 </td>
                 <td><span className={'px-2 py-0.5 rounded-full text-xs ' + ESTADO_COLOR[c.estado]}>{c.estado}</span></td>
-                <td className="text-right"><IconButton icon={EyeIcon} label="Ver detalle" variant="primary" onClick={() => verDetalle(c)} /></td>
+                <td>
+                  {(() => {
+                    const b = finDiaBadge(c);
+                    return b ? <span title={b.title} className={'whitespace-nowrap px-2 py-0.5 rounded-full text-xs ' + b.clase}>{b.label}</span> : <span className="text-gray-300">—</span>;
+                  })()}
+                </td>
+                <td className="text-right">
+                  <div className="flex justify-end gap-1.5">
+                    {c.finDiaDisponible && puedeDescargarFinDia && (
+                      <IconButton icon={DownloadIcon} label="Descargar reporte de fin de día" onClick={() => descargarFinDia(c)} />
+                    )}
+                    {c.finDiaDisponible && esAdmin && (
+                      <IconButton icon={MailIcon} label="Reenviar reporte de fin de día" disabled={enviando === c.id} onClick={() => reenviarFinDia(c)} />
+                    )}
+                    <IconButton icon={EyeIcon} label="Ver detalle" variant="primary" onClick={() => verDetalle(c)} />
+                  </div>
+                </td>
               </tr>
             ))}
             {historial.content.length === 0 && (
-              <tr><td colSpan={9} className="py-6 text-center text-gray-400">Sin cortes registrados</td></tr>
+              <tr><td colSpan={10} className="py-6 text-center text-gray-400">Sin cortes registrados</td></tr>
             )}
           </tbody>
         </table>

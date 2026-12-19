@@ -29,3 +29,7 @@ export const subirComprobanteCorte = (file) => {
   fd.append('file', file);
   return api.post('/cortes-caja/comprobantes', fd);
 };
+// Reporte de fin de dia (el Excel que se manda por correo al cerrar el dia de la caja).
+// Descargar: solo SUPER_ADMIN y dueno del centro (SUPERVISOR). Reenviar: encargado (ADMIN) en adelante.
+export const descargarReporteFinDia = (id) => api.get(`/cortes-caja/${id}/reporte-fin-dia.xlsx`, { responseType: 'blob' });
+export const reenviarReporteFinDia = (id) => api.post(`/cortes-caja/${id}/reporte-fin-dia/reenviar`);
