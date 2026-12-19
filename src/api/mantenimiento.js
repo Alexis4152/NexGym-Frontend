@@ -16,3 +16,6 @@ export const extenderMantenimiento = (id, fin) => api.put(`/admin/mantenimiento/
 
 /** Solo una ventana que todavia no empieza. */
 export const cancelarMantenimiento = (id) => api.delete(`/admin/mantenimiento/${id}`);
+
+/** Termina ya una ventana EN CURSO (el fin pasa a "ahora"): el Login se libera para todos. Solo SUPER_ADMIN. */
+export const terminarMantenimiento = (id) => api.put(`/admin/mantenimiento/${id}/terminar`);

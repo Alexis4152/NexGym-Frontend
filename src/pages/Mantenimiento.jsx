@@ -4,9 +4,12 @@ import {
   programarMantenimiento,
   extenderMantenimiento,
   cancelarMantenimiento,
+  terminarMantenimiento,
 } from '../api/mantenimiento';
 import { useNotify } from '../context/NotifyContext.jsx';
-import { mensajeMantenimientoProgramado, mensajeMantenimientoEnCurso } from '../utils/mensajesMantenimiento';
+import { getTemaLogin, actualizarTemaLogin } from '../api/temaLogin';
+import { getMonthTheme, mexicoNow, PLAIN_THEME } from '../utils/loginThemes';
+import AvisoMantenimiento from '../components/login/AvisoMantenimiento.jsx';
 import SelectorFechaHora, { aValorLocal, redondear5, fechaHoraLegible } from '../components/SelectorFechaHora.jsx';
 
 const DURACIONES = [
@@ -65,7 +68,9 @@ const chip = (activo) =>
  * los centros. Solo se eligen fechas/horas; el texto es una plantilla fija (utils/mensajesMantenimiento).
  * Mientras la ventana esta en curso nadie mas puede entrar ni operar (las sesiones abiertas se
  * cierran). Solo hay UNA ventana relevante a la vez: si existe, se muestra con sus acciones
- * (prolongar, y cancelar si todavia no empieza) en lugar del formulario.
+ * (prolongar, cancelar si todavia no empieza o terminar ya si esta en curso) en lugar del formulario.
+ * Arriba esta el interruptor del tema de temporada del inicio de sesion (el pase de acceso cambia
+ * de tema solo el 1 de cada mes, hora de Mexico; apagado se ve con los colores de NexoraSport).
  */
 export default function Mantenimiento() {
   const { notify, confirmDialog } = useNotify();
@@ -78,6 +83,8 @@ export default function Mantenimiento() {
   const [prolongarSel, setProlongarSel] = useState(null); // minutos del atajo elegido, o 'otra'
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
+  const [temporadaActiva, setTemporadaActiva] = useState(null); // null = cargando
+  const [guardandoTema, setGuardandoTema] = useState(false);
 
   const enlaceAdmin = `${window.location.origin}/login?admin`;
   const fin = duracion === 'otra' ? finManual : (inicio ? sumarMinutos(inicio, duracion) : '');
@@ -91,6 +98,54 @@ export default function Mantenimiento() {
   }
 
   useEffect(() => { cargar(); }, []);
+  useEffect(() => {
+    getTemaLogin()
+      .then(({ data }) => setTemporadaActiva(data.data?.temporadaActiva !== false))
+      .catch(() => setTemporadaActiva(true));
+  }, []);
+
+  const ahoraMx = mexicoNow();
+  const temaMes = getMonthTheme(ahoraMx.month, ahoraMx.year);
+  const temaVista = temporadaActiva === false ? PLAIN_THEME : temaMes;
+
+  async function handleTema() {
+    const activar = !temporadaActiva;
+    const ok = await confirmDialog(
+      activar
+        ? `¿Activar el tema de temporada? El inicio de sesión de TODOS los centros mostrará el tema de ${temaMes.title} y cambiará solo el 1 de cada mes.`
+        : '¿Desactivar el tema de temporada? El inicio de sesión de TODOS los centros se verá con los colores de NexoraSport, sin adornos.',
+      { title: activar ? 'Activar tema de temporada' : 'Desactivar tema de temporada', confirmLabel: activar ? 'Activar' : 'Desactivar' }
+    );
+    if (!ok) return;
+    setGuardandoTema(true);
+    try {
+      const { data } = await actualizarTemaLogin(activar);
+      setTemporadaActiva(data.data?.temporadaActiva !== false);
+      notify(data.message || (activar ? 'Tema de temporada activado' : 'Tema de temporada desactivado'), 'success');
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudo cambiar el tema', 'error');
+    } finally {
+      setGuardandoTema(false);
+    }
+  }
+
+  async function handleTerminar() {
+    const ok = await confirmDialog('¿Terminar el mantenimiento ahora? Todos podrán volver a entrar de inmediato.', {
+      title: 'Terminar mantenimiento', confirmLabel: 'Terminar ahora', cancelLabel: 'Volver', danger: true,
+    });
+    if (!ok) return;
+    setGuardando(true);
+    setError('');
+    try {
+      await terminarMantenimiento(actual.id);
+      notify('Mantenimiento terminado', 'success');
+      cargar();
+    } catch (err) {
+      setError(err.response?.data?.message || 'No se pudo terminar el mantenimiento');
+    } finally {
+      setGuardando(false);
+    }
+  }
 
   async function handleProgramar(e) {
     e.preventDefault();
@@ -183,6 +238,29 @@ export default function Mantenimiento() {
         El kiosco de acceso, la tienda en línea y las páginas públicas siguen funcionando.
       </p>
 
+      {/* Tema de temporada del pase de acceso (Login, Olvide y Restablecer) */}
+      <div className="card mb-4 flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-gray-900">Tema de temporada en el inicio de sesión</p>
+          <p className="mt-1 text-xs text-gray-500">
+            {temporadaActiva === false
+              ? 'Apagado: el pase de acceso se ve con los colores de NexoraSport, sin adornos.'
+              : `Este mes: ${temaMes.title} (${temaMes.sub}). Cambia solo el 1 de cada mes, hora de México.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={temporadaActiva !== false}
+          aria-label="Tema de temporada"
+          disabled={temporadaActiva === null || guardandoTema}
+          onClick={handleTema}
+          className={`relative h-6 w-11 flex-none rounded-full transition-colors disabled:opacity-50 ${temporadaActiva !== false ? 'bg-brand-600' : 'bg-gray-300'}`}
+        >
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${temporadaActiva !== false ? 'left-[22px]' : 'left-0.5'}`} />
+        </button>
+      </div>
+
       {/* Con la ventana en curso el login normal solo muestra la pantalla de mantenimiento;
           con ?admin aparece el formulario (el backend rechaza cualquier otro rol). */}
       <div className="card mb-4">
@@ -219,9 +297,9 @@ export default function Mantenimiento() {
 
           <ResumenHorario inicio={actual.inicio} fin={actual.fin} />
 
-          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-            <p className="mb-1 text-xs font-semibold uppercase text-gray-400">Así se ve en el inicio de sesión</p>
-            {enCurso ? mensajeMantenimientoEnCurso(actual.fin) : mensajeMantenimientoProgramado(actual.inicio, actual.fin)}
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase text-gray-400">Así se ve en el inicio de sesión</p>
+            <AvisoMantenimiento ventana={actual} enCurso={enCurso} theme={temaVista} />
           </div>
 
           <form onSubmit={handleExtender} className="space-y-3 border-t border-gray-100 pt-4">
@@ -249,13 +327,20 @@ export default function Mantenimiento() {
             <button className="btn-primary" disabled={guardando || !nuevoFin}>Prolongar</button>
           </form>
 
-          {!enCurso && (
-            <div className="border-t border-gray-100 pt-4">
+          <div className="border-t border-gray-100 pt-4">
+            {enCurso ? (
+              <>
+                <button type="button" className="btn-danger" onClick={handleTerminar} disabled={guardando}>
+                  Terminar ahora
+                </button>
+                <p className="mt-1.5 text-xs text-gray-500">El mantenimiento acaba en este momento y todos pueden volver a entrar.</p>
+              </>
+            ) : (
               <button type="button" className="btn-secondary text-red-600" onClick={handleCancelar} disabled={guardando}>
                 Cancelar ventana
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       ) : (
         <form onSubmit={handleProgramar} className="card space-y-6">
@@ -292,9 +377,9 @@ export default function Mantenimiento() {
           {inicio && fin && (
             <>
               <ResumenHorario inicio={inicio} fin={fin} />
-              <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-                <p className="mb-1 text-xs font-semibold uppercase text-gray-400">Vista previa del aviso</p>
-                {mensajeMantenimientoProgramado(inicio, fin)}
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase text-gray-400">Vista previa del aviso</p>
+                <AvisoMantenimiento ventana={{ inicio, fin }} enCurso={false} theme={temaVista} />
               </div>
             </>
           )}
