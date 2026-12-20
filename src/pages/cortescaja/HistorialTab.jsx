@@ -32,7 +32,7 @@ function finDiaBadge(c) {
       ? { label: 'Enviado automático', clase: 'bg-emerald-100 text-emerald-700', title: `Fin de día programado · ${fmtFecha(c.finDiaEnviadoEn)}` }
       : { label: 'Enviado', clase: 'bg-emerald-100 text-emerald-700', title: `Enviado el ${fmtFecha(c.finDiaEnviadoEn)}` };
   }
-  if (c.finDiaEstado === 'PENDIENTE') return { label: 'Reintentando', clase: 'bg-amber-100 text-amber-700', title: c.finDiaError || 'Se reintenta cada 5 minutos hasta las 5 a. m.' };
+  if (c.finDiaEstado === 'PENDIENTE') return { label: 'Reintentando', clase: 'bg-amber-100 text-amber-700', title: c.finDiaError || 'Se reintenta cada 5 minutos hasta las 8 a. m. (mínimo 3 horas)' };
   if (c.finDiaEstado === 'FALLIDO') return { label: 'No enviado', clase: 'bg-red-100 text-red-700', title: c.finDiaError || 'No se pudo enviar' };
   // Cortes de antes de guardar el reporte: se pueden descargar o reenviar, pero no hay registro del envio.
   return { label: 'Sin registro', clase: 'bg-gray-100 text-gray-500', title: 'Corte anterior al registro de envíos' };
